@@ -22,7 +22,7 @@
     var SAVED_KEY = 'tb_cmp_saved';
     var FIELDS_KEY = 'tb_cmp_fields';
     var CONSULT_URL = 'https://surl.tkb.com.tw/2HRvU2';
-    var NOTE = '本站資料由簡章整理而成，尚未收錄所有學校，實際招生資訊請以各校最新公告之官方簡章為準。如發現資料有誤或遺漏，歡迎與我們聯繫反映。';
+    var NOTE = '本站資料由AI擷取簡章整理而成，實際招生資訊請以各校最新公告之官方簡章為準。如發現資料有誤或遺漏，歡迎與我們聯繫反映。';
 
     var CHANNEL_DEFS = {
       '暑轉': { slug: 'transfer', hint: '大學暑假轉學考' },
