@@ -1224,13 +1224,12 @@
 
     function schoolCardHtml(f) {
       var g = f.g, url = E.brochureUrl(g), hidden = g.rows.length - f.rows.length;
-      var meta = [g.type, g.region].filter(Boolean).join(' · ');
       var dr = dateRangeText(g);
       return '<article class="m-school' + (isMutedSchool(g) ? ' is-muted' : '') + '">' +
         '<header class="m-school-head">' +
           '<div class="m-head-left">' +
+            (g.region ? '<span class="m-region">' + esc(g.region) + '</span>' : '') +
             '<h3 class="m-school-name">' + E.highlight(g.school) + (g.joint ? '<span class="mark-joint" title="' + esc(g.jointName || g.joint) + '">· ' + esc(g.joint) + '</span>' : '') + '</h3>' +
-            (meta ? '<span class="meta-inline">' + esc(meta) + '</span>' : '') +
             '<span class="status-txt status-' + esc(g.status.key) + '">' + esc(g.status.text) + '</span>' +
           '</div>' +
           '<div class="m-head-right">' +
@@ -1254,7 +1253,7 @@
       slice.forEach(function (d) {
         var g = d.g, url = E.brochureUrl(g);
         var isOpen = !!ui.xlOpen[d.key];
-        var meta = [g.type, g.region].filter(Boolean).join(' · ');
+        var meta = g.region || '';
         var dr = dateRangeText(g, d);
         var parts = E.quotaParts(d), main = parts.filter(function (p) { return p.main; }), extra = parts.filter(function (p) { return !p.main; });
         var mainQ = main.length ? main.map(function (p) { return p.quota; }).join('+') : '–';
@@ -1347,7 +1346,7 @@
         var isTop = i === 0;
         var isLocked = !!ui.locked[key];
         var info = E.detail(d, { quota: true });
-        var metaLine = [g.school, [g.type, g.region].filter(Boolean).join(' '), d.grade].filter(Boolean).join(' · ');
+        var metaLine = [g.region, g.school, d.grade].filter(Boolean).join(' · ');
         var dr = dateRangeText(g, d);
         return '<section class="dock-card ' + (isTop ? 'is-top-slot' : 'is-bottom-slot') + (isLocked ? ' is-locked' : '') + '">' +
           '<div class="dock-card-head">' +
@@ -1416,7 +1415,7 @@
         return;
       }
       var g = d.g, url = E.brochureUrl(g), info = E.detail(d, { quota: true });
-      var metaLine = [g.school, [g.type, g.region].filter(Boolean).join(' '), d.grade].filter(Boolean).join(' · ');
+      var metaLine = [g.region, g.school, d.grade].filter(Boolean).join(' · ');
       var dr = dateRangeText(g, d);
       document.documentElement.classList.add('i-noscroll');
       box.innerHTML =
@@ -1460,7 +1459,8 @@
     // ---------- 並排比較（最多 4 系） ----------
     function cmpRows(ds) {
       var labels = [];
-      ds.forEach(function (d) { E.detail(d).forEach(function (p) { if (labels.indexOf(p[0]) < 0) labels.push(p[0]); }); });
+      var fixed = ['報名期間', '年級', '名額'];
+      ds.forEach(function (d) { E.detail(d).forEach(function (p) { if (labels.indexOf(p[0]) < 0 && fixed.indexOf(p[0]) < 0) labels.push(p[0]); }); });
       var rows = [
         ['報名期間', function (d) { return d.g.fallback ? '前一年資料（' + d.g.year + ' 學年度）' : E.fmt(d.g.start) + ' – ' + E.fmt(d.g.end) + '\n' + d.g.status.text; }],
         ['年級', function (d) { return d.grade || '–'; }],
@@ -1484,10 +1484,13 @@
       if (!ui.cmpOpen || n < 2) { el('tb-cmp').innerHTML = ''; ui.cmpOpen = ui.cmpOpen && n >= 2; return; }
       el('tb-cmp').innerHTML = '<div class="f-cmp" role="dialog" aria-modal="true" aria-labelledby="tb-cmpTitle"><div class="f-cmp-box">' +
         '<div class="f-cmp-head"><div><h2 id="tb-cmpTitle">並排比較</h2><p>不同的地方以底色標出。</p></div><button type="button" class="f-cmp-close" id="tb-cmpClose">關閉</button></div>' +
-        '<div class="f-cmp-scroll"><table><thead><tr><th></th>' + ds.map(function (d) {
-          return '<th scope="col">' + esc(d.dept) + '<small>' + esc(d.g.school + (d.g.joint ? ' · ' + d.g.joint : '')) + '</small><button type="button" class="f-cmp-rm" data-uncmp="' + esc(d.key) + '">移除</button></th>';
+        '<div class="f-cmp-scroll"><table class="f-cmp-n' + n + '"><colgroup><col class="f-cmp-lab">' + ds.map(function () { return '<col>'; }).join('') + '</colgroup>' +
+        '<thead><tr><th class="f-cmp-corner"></th>' + ds.map(function (d) {
+          return '<th scope="col"><div class="f-cmp-th"><span class="f-cmp-dept">' + esc(d.dept) + '</span>' +
+            '<small>' + esc([d.g.region, d.g.school + (d.g.joint ? ' · ' + d.g.joint : '')].filter(Boolean).join(' · ')) + '</small></div>' +
+            '<button type="button" class="f-cmp-rm" data-uncmp="' + esc(d.key) + '" aria-label="從比較移除 ' + esc(d.g.school + ' ' + d.dept) + '">✕</button></th>';
         }).join('') + '</tr></thead><tbody>' + cmpRows(ds) + '</tbody></table></div>' +
-        '<p class="f-cmp-legend"><span></span>各系組不同的項目</p></div></div>';
+        '<div class="f-cmp-foot"><span class="f-cmp-legend"><span></span>各系組不同的項目</span><span class="f-cmp-count">共 ' + n + ' 個系組</span></div></div></div>';
     }
 
     function setPick(key, on) {
