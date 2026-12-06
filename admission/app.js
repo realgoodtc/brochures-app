@@ -207,7 +207,7 @@
         items: all.map(function (x) { return x[1]; }).join(' ') + ' ' + (r.stage1 || '') + ' ' + (r.stage2 || ''),
         book: sum(isDocs), oral: sum(isOral), time: time, examSearch: norm(names + ' ' + aliases.join(' '))
       };
-      r.search = norm(r.school + ' ' + r.department + ' ' + r.joint + ' ' + r.jointName);
+      r.search = [r.school, r.department, r.joint, r.jointName].map(norm).join('|'); // 欄位間用 | 隔開,比對不會跨校名與系名(D333)
     }
 
     function expandFile(file) {
@@ -320,7 +320,7 @@
     }
 
     function terms() { return st.q.trim().toLowerCase().replace(/臺/g, '台').split(/\s+/).filter(Boolean); }
-    function fuzzyRe(term) { return new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').split('').join('.*')); }
+    function fuzzyRe(term) { return new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').split('').join('[^|]*')); }
 
     function baseFilter() {
       var ts = terms(), res = st.fuzzy ? ts.map(fuzzyRe) : [];
@@ -897,7 +897,7 @@
             '<div class="b-search">' +
               '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.5" y2="16.5"></line></svg>' +
               '<label class="sr" for="tb-q">搜尋校名、系名或考科</label>' +
-              '<input type="search" id="tb-q" placeholder="搜尋校名、系名或考科（例如：清大、資工、書審）" autocomplete="off">' +
+              '<input type="search" id="tb-q" placeholder="搜尋校名、系名或考科，多個條件用空白分開（例如：清大 資工）" autocomplete="off">' +
             '</div>' +
             '<div class="j-status" id="tb-ribbon" role="group" aria-label="依報名狀態篩選"></div>' +
             '<button type="button" class="f-favlink" id="tb-favOnly" aria-pressed="false">★ 收藏 <span id="tb-favN">0</span></button>' +
@@ -1119,7 +1119,7 @@
 
     function deptBadgesHtml(d) {
       var g = d.g, html = '';
-      if (d.joint) html += '<span class="mark-joint" title="' + esc(d.jointName || d.joint) + '">· ' + esc(d.joint) + '</span>';
+      if (d.joint) html += '<span class="mark-joint mark-joint-tag" title="' + esc(d.jointName || d.joint) + '">' + esc(d.joint) + '</span>';
       if (!g.fallback && d.rows.some(function (r) { return r.isNew === 1; })) html += '<span class="mark-new">新增</span>';
       if (!g.fallback && d.rows.some(function (r) { return r.examChg === 1; })) html += '<span class="mark-warn" title="考試科目與去年不同">科目異動</span>';
       return html;
@@ -1180,8 +1180,8 @@
         '<div class="m-tile-top">' +
           '<div class="m-dept-name">' +
             E.highlight(d.dept) +
-            (d.group ? ' <span class="m-group">' + E.highlight(d.group) + '</span>' : '') +
             deptBadgesHtml(d) +
+            (d.group ? '<span class="m-group">' + E.highlight(d.group) + '</span>' : '') +
             jointWhen +
           '</div>' +
           '<div class="m-quota">' + quotaHtml(d) + '</div>' +
@@ -1268,8 +1268,8 @@
           '</td>' +
           '<td>' +
             '<span class="xl-dept-name">' + E.highlight(d.dept) + '</span>' +
-            (d.group ? ' <span class="m-group">' + E.highlight(d.group) + '</span>' : '') +
             deptBadgesHtml(d) +
+            (d.group ? '<span class="m-group">' + E.highlight(d.group) + '</span>' : '') +
           '</td>' +
           '<td class="xl-grade-cell">' + esc(d.grade || '–') + '</td>' +
           '<td>' + renderModesPlain(d, 72) + '</td>' +
