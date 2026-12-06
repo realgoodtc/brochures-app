@@ -1119,7 +1119,7 @@
 
     function deptBadgesHtml(d) {
       var g = d.g, html = '';
-      if (d.joint) html += '<span class="mark-joint mark-joint-tag" title="' + esc(d.jointName || d.joint) + '">' + esc(d.joint) + '</span>';
+      if (d.joint) html += '<span class="mark-joint-paren" title="' + esc(d.jointName || d.joint) + '">(' + esc(d.joint) + ')</span>';
       if (!g.fallback && d.rows.some(function (r) { return r.isNew === 1; })) html += '<span class="mark-new">新增</span>';
       if (!g.fallback && d.rows.some(function (r) { return r.examChg === 1; })) html += '<span class="mark-warn" title="考試科目與去年不同">科目異動</span>';
       return html;
@@ -1181,7 +1181,7 @@
           '<div class="m-dept-name">' +
             E.highlight(d.dept) +
             deptBadgesHtml(d) +
-            (d.group ? '<span class="m-group">' + E.highlight(d.group) + '</span>' : '') +
+            (d.group ? '<div class="m-group">' + E.highlight(d.group) + '</div>' : '') +
             jointWhen +
           '</div>' +
           '<div class="m-quota">' + quotaHtml(d) + '</div>' +
@@ -1269,7 +1269,7 @@
           '<td>' +
             '<span class="xl-dept-name">' + E.highlight(d.dept) + '</span>' +
             deptBadgesHtml(d) +
-            (d.group ? '<span class="m-group">' + E.highlight(d.group) + '</span>' : '') +
+            (d.group ? '<div class="m-group">' + E.highlight(d.group) + '</div>' : '') +
           '</td>' +
           '<td class="xl-grade-cell">' + esc(d.grade || '–') + '</td>' +
           '<td>' + renderModesPlain(d, 72) + '</td>' +
@@ -1353,7 +1353,7 @@
             '<div class="dock-head-row1">' +
               '<div>' +
                 '<div class="dock-card-school"><span class="dock-slot-lbl">' + (isLocked ? '已釘選' : isTop ? '最新' : '前筆') + '</span>' + esc(metaLine) + '</div>' +
-                '<div class="dock-card-name">' + esc(d.dept) + (d.group ? ' <span class="m-group" style="font-size:13px">' + esc(d.group) + '</span>' : '') + deptBadgesHtml(d) + '</div>' +
+                '<div class="dock-card-name">' + esc(d.dept) + deptBadgesHtml(d) + (d.group ? '<div class="m-group" style="font-size:13px">' + esc(d.group) + '</div>' : '') + '</div>' +
               '</div>' +
               '<div class="dock-head-btns">' +
                 '<button type="button" class="dock-lock-btn" data-lock="' + esc(key) + '" aria-pressed="' + isLocked + '" title="' + (isLocked ? '解除釘選鎖定' : '釘選鎖定此欄，點其他系時不被替換') + '">' + (isLocked ? '📌 已鎖定' : '📌 釘選') + '</button>' +
@@ -1425,7 +1425,7 @@
               '<div class="dock-head-row1">' +
                 '<div>' +
                   '<div class="dock-card-school">' + esc(metaLine) + '</div>' +
-                  '<div class="dock-card-name" id="tb-sheetTitle">' + esc(d.dept) + (d.group ? ' <span class="m-group" style="font-size:13px">' + esc(d.group) + '</span>' : '') + deptBadgesHtml(d) + '</div>' +
+                  '<div class="dock-card-name" id="tb-sheetTitle">' + esc(d.dept) + deptBadgesHtml(d) + (d.group ? '<div class="m-group" style="font-size:13px">' + esc(d.group) + '</div>' : '') + '</div>' +
                 '</div>' +
                 '<button type="button" class="dock-card-rm" id="tb-sheetClose" aria-label="關閉">×</button>' +
               '</div>' +

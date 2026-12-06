@@ -789,7 +789,13 @@
   color: var(--ink);
   line-height: 1.38;
 }
-#admission-brochures-app .m-group { color: var(--ink-2); font-weight: 600; }
+#admission-brochures-app .m-group {
+  display: block;
+  margin-top: 1px;
+  color: var(--ink-2);
+  font-size: calc(13.5px + var(--site-font-bump, 0px));
+  font-weight: 600;
+}
 #admission-brochures-app .m-joint-when {
   display: block;
   margin-top: 2px;
