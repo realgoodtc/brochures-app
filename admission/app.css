@@ -796,6 +796,13 @@
   font-size: calc(13.5px + var(--site-font-bump, 0px));
   font-weight: 600;
 }
+/* 系名後的聯招簡稱:小兩號、淺灰 */
+#admission-brochures-app .mark-joint-paren {
+  margin-left: 2px;
+  font-size: calc(1em - 2px);
+  font-weight: 600;
+  color: var(--ink-3);
+}
 #admission-brochures-app .m-joint-when {
   display: block;
   margin-top: 2px;

@@ -207,7 +207,7 @@
         items: all.map(function (x) { return x[1]; }).join(' ') + ' ' + (r.stage1 || '') + ' ' + (r.stage2 || ''),
         book: sum(isDocs), oral: sum(isOral), time: time, examSearch: norm(names + ' ' + aliases.join(' '))
       };
-      r.search = [r.school, r.department, r.joint, r.jointName].map(norm).join('|'); // 欄位間用 | 隔開,比對不會跨校名與系名(D333)
+      r.search = [r.school, r.department, r.joint, r.jointName].map(norm).join('|'); // 欄位間用 | 隔開,比對不會跨校名與系名(D367)
     }
 
     function expandFile(file) {
@@ -1117,9 +1117,12 @@
       return s + (ex.length ? ' (' + ex.join('、') + ')' : '');
     }
 
+    // 系名後的聯招簡稱:台聯大、台綜大、私醫聯招;科大特選聯招縮成科大特選
+    function jointShort(j) { return { '科大特選聯招': '科大特選' }[j] || j; }
+
     function deptBadgesHtml(d) {
       var g = d.g, html = '';
-      if (d.joint) html += '<span class="mark-joint-paren" title="' + esc(d.jointName || d.joint) + '">(' + esc(d.joint) + ')</span>';
+      if (d.joint) html += '<span class="mark-joint-paren" title="' + esc(d.jointName || d.joint) + '">(' + esc(jointShort(d.joint)) + ')</span>';
       if (!g.fallback && d.rows.some(function (r) { return r.isNew === 1; })) html += '<span class="mark-new">新增</span>';
       if (!g.fallback && d.rows.some(function (r) { return r.examChg === 1; })) html += '<span class="mark-warn" title="考試科目與去年不同">科目異動</span>';
       return html;
