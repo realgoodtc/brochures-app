@@ -672,6 +672,10 @@
   white-space: nowrap;
 }
 #admission-brochures-app .m-dl:hover { background: var(--primary-dark); color: #fff; }
+/* 學校招生頁面(D371):白底框線,和簡章下載區分 */
+#admission-brochures-app .m-dl.m-page { background: var(--surface); color: var(--primary-dark); box-shadow: inset 0 0 0 1px var(--primary); }
+#admission-brochures-app .m-dl.m-page:hover { background: var(--primary-dark); color: #fff; box-shadow: none; }
+#admission-brochures-app .m-school.is-muted .m-dl.m-page { background: var(--surface); color: var(--muted-ink); box-shadow: inset 0 0 0 1px var(--muted-ink); }
 
 /* 已截止 / 舊年度學校視覺退場（低飽和灰階） */
 #admission-brochures-app .m-school.is-muted {

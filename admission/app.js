@@ -217,7 +217,7 @@
         var r = {};
         rf.forEach(function (k, i) { r[k] = arr[i]; });
         var s = schools[r.s];
-        r.school = s.name; r.type = s.type; r.kind = s.kind; r.region = s.region; r.url = s.url;
+        r.school = s.name; r.type = s.type; r.kind = s.kind; r.region = s.region; r.url = s.url; r.page = s.page || '';
         r.joint = s.joint || ''; r.jointName = s.jointName || '';
         r.start = r.start || s.start; r.end = r.end || s.end;
         r.channel = file.channel; r.year = file.academic_year;
@@ -230,7 +230,7 @@
       var map = {}, out = [];
       list.forEach(function (r) {
         var k = r.channel + '|' + r.school;
-        if (!map[k]) { map[k] = { key: k, channel: r.channel, school: r.school, joint: '', jointName: '', type: r.type, kind: r.kind, region: r.region, url: r.url, year: r.year, rows: [] }; out.push(map[k]); }
+        if (!map[k]) { map[k] = { key: k, channel: r.channel, school: r.school, joint: '', jointName: '', type: r.type, kind: r.kind, region: r.region, url: r.url, page: r.page, year: r.year, rows: [] }; out.push(map[k]); }
         map[k].rows.push(r);
         r.g = map[k];
       });
@@ -1226,7 +1226,7 @@
     }
 
     function schoolCardHtml(f) {
-      var g = f.g, url = E.brochureUrl(g), hidden = g.rows.length - f.rows.length;
+      var g = f.g, url = E.brochureUrl(g), pageUrl = E.brochureUrl({ url: g.page }), hidden = g.rows.length - f.rows.length;
       var dr = dateRangeText(g);
       return '<article class="m-school' + (isMutedSchool(g) ? ' is-muted' : '') + '">' +
         '<header class="m-school-head">' +
@@ -1238,6 +1238,7 @@
           '<div class="m-head-right">' +
             (dr ? '<span class="m-date">' + esc(dr) + '</span>' : '') +
             (url ? '<a class="m-dl" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" aria-label="下載 ' + esc(g.school) + ' 簡章（另開新視窗）">簡章下載</a>' : '') +
+            (pageUrl ? '<a class="m-dl m-page" href="' + esc(pageUrl) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(g.school) + ' 招生頁面（另開新視窗）">學校招生頁面</a>' : '') +
           '</div>' +
         '</header>' +
         '<div class="m-school-body">' +
