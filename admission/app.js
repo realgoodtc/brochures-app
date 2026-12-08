@@ -70,7 +70,7 @@
       joint: { label: '聯招', type: 'multi', ops: MULTI_OPS, group: '學校', get: function (r) { return r.joint ? [r.joint] : []; } },
       grade: { label: '年級', type: 'multi', ops: MULTI_OPS, group: '系所', options: ['二年級', '三年級', '四年級'], get: function (r) { return r.grade ? [r.grade] : []; } },
       identity: { label: '身分', type: 'multi', ops: MULTI_OPS, group: '系所', get: function (r) { return r.x.identity ? [r.x.identity] : []; } },
-      quota: { label: '名額', type: 'num', unit: '名', ops: [['gte', '至少'], ['lte', '不超過'], ['between', '介於']], group: '系所', presets: [5, 10, 20, 50], get: function (r) { return +r.quota; } },
+      quota: { label: '名額', type: 'num', unit: '名', ops: [['gte', '至少'], ['lte', '不超過'], ['between', '介於']], group: '系所', presets: [5, 10, 20, 50], get: function (r) { return r.quota === null || r.quota === '' ? NaN : +r.quota; } },
       group: { label: '招生組別', type: 'text', ops: [['has', '包含'], ['hasNot', '不包含']], group: '系所', placeholder: '例如：資安、英語', get: function (r) { return (r.group || '') + ' ' + (String(r.department || '').match(/[((][^()()]*[))]/g) || []).join(' '); } },
       tags: { label: '備註特性', type: 'multi', ops: MULTI_ALL_OPS, multiValued: true, group: '系所', options: REMARK_TAGS.map(function (t) { return t.t; }), get: function (r) { return r.x.tags; } },
       isNew: { label: '今年新增系所', type: 'multi', ops: MULTI_OPS, group: '系所', options: ['新增'], get: function (r) { return r.isNew === 1 ? ['新增'] : []; } },
@@ -593,7 +593,14 @@
     function summary(d) { var r = d.rows[0]; return categorySummary(r.exams) || stageText(r); }
 
     function quotaParts(d) {
-      return d.rows.map(function (r) { return { main: isMainIdentity(r), identity: r.identity, quota: r.quota }; });
+      // D391:名額空白 = 簡章寫名額未公告(N / ＊ 尚未有缺額),顯示「名額未公告」
+      return d.rows.map(function (r) { var tba = r.quota === null || r.quota === undefined || r.quota === ''; return { main: isMainIdentity(r), identity: r.identity, quota: tba ? '名額未公告' : r.quota, tba: tba }; });
+    }
+
+    /** D391:主要身分名額文字與單位;全部名額未公告時不加「名」。 */
+    function mainQuota(main) {
+      var known = main.filter(function (p) { return !p.tba; });
+      return known.length ? { n: known.map(function (p) { return p.quota; }).join('+'), unit: ' 名' } : { n: '名額未公告', unit: '' };
     }
 
     function summaryLine(d, max) {
@@ -610,7 +617,7 @@
       if (r.years !== null && r.years !== undefined) out.push(['工作年資', r.years + ' 年以上']);
       if (r.time) out.push(['上課時段', r.time]);
       if (r.elig) out.push(['報考資格', r.elig]);
-      if (d.rows.length > 1 && !shown.quota) out.push(['名額', d.rows.map(function (x) { return x.identity + ' ' + x.quota + ' 名'; }).join('、')]);
+      if (d.rows.length > 1 && !shown.quota) out.push(['名額', d.rows.map(function (x) { return x.identity + ' ' + (x.quota === null || x.quota === '' ? '名額未公告' : x.quota + ' 名'); }).join('、')]);
       if (exams && !sumFull) out.push(['考試方式', exams.replace(/／/g, '\n')]);
       var stage1 = r.stage1 && !(sumFull && !exams) ? r.stage1 : '';
       if (kidsLine || stage1) out.push([exams ? '考試說明' : '初試', [kidsLine, stage1].filter(Boolean).join('\n')]);
@@ -817,7 +824,7 @@
       init: init, setChannel: setChannel, setYear: setYear, touch: touch, compute: compute, facet: facet, ruleHits: ruleHits,
       optionsFor: optionsFor, availableFields: availableFields, addRule: addRule, removeRule: removeRule, ruleOf: ruleOf, fieldRule: fieldRule,
       applyPreset: applyPreset, presets: presets, clearAll: clearAll, toggleValue: toggleValue, ruleText: ruleText, hasValue: hasValue, emptyValue: emptyValue,
-      summary: summary, summaryLine: summaryLine, quotaParts: quotaParts, detail: detail, OP_NAMES: OP_NAMES,
+      summary: summary, summaryLine: summaryLine, quotaParts: quotaParts, mainQuota: mainQuota, detail: detail, OP_NAMES: OP_NAMES,
       opButtons: opButtons, valueEditor: valueEditor, editorClick: editorClick, editorInput: editorInput, pruneEmpty: pruneEmpty, highlight: highlight, brochureUrl: brochureUrl, examQuota: examQuota,
       isFav: isFav, toggleFav: toggleFav, favCount: favCount, shareFav: shareFav, copy: copy,
       saveSet: saveSet, removeSaved: removeSaved, savedSets: savedSets, syncHash: syncHash, hash: hash, shownFields: shownFields, defaultShownFields: defaultShownFields, setShownFields: setShownFields,
@@ -1104,14 +1111,16 @@
 
     function quotaHtml(d) {
       var parts = E.quotaParts(d), main = parts.filter(function (p) { return p.main; }), extra = parts.filter(function (p) { return !p.main; });
-      return (main.length ? '<b>' + esc(main.map(function (p) { return p.quota; }).join('+')) + '</b><small> 名</small>' : '<small>–</small>') +
+      var mq = main.length ? E.mainQuota(main) : null;
+      return (mq ? '<b>' + esc(mq.n) + '</b>' + (mq.unit ? '<small>' + mq.unit + '</small>' : '') : '<small>–</small>') +
         extra.map(function (p) { return '<em>' + esc(p.identity + ' ' + p.quota) + '</em>'; }).join('') +
         (E.examQuota(d) ? '<em title="名額含研究所甄試名額 ' + E.examQuota(d) + ' 名；甄試缺額會流用回一般生">含甄試 ' + E.examQuota(d) + '</em>' : '');
     }
 
     function quotaPlainText(d) {
       var parts = E.quotaParts(d), main = parts.filter(function (p) { return p.main; }), extra = parts.filter(function (p) { return !p.main; });
-      var s = main.length ? main.map(function (p) { return p.quota; }).join('+') + ' 名' : '–';
+      var mq = main.length ? E.mainQuota(main) : null;
+      var s = mq ? mq.n + mq.unit : '–';
       var ex = extra.map(function (p) { return p.identity + ' ' + p.quota; });
       if (E.examQuota(d)) ex.push('含甄試 ' + E.examQuota(d));
       return s + (ex.length ? ' (' + ex.join('、') + ')' : '');
@@ -1260,7 +1269,8 @@
         var meta = g.region || '';
         var dr = dateRangeText(g, d);
         var parts = E.quotaParts(d), main = parts.filter(function (p) { return p.main; }), extra = parts.filter(function (p) { return !p.main; });
-        var mainQ = main.length ? main.map(function (p) { return p.quota; }).join('+') : '–';
+        var mq = main.length ? E.mainQuota(main) : null;
+        var mainQ = mq ? mq.n : '–';
         var extraHtml = extra.map(function (p) { return '<span class="xl-extra">' + esc(p.identity + ' ' + p.quota) + '</span>'; }).join('') +
           (E.examQuota(d) ? '<span class="xl-extra">含甄試 ' + E.examQuota(d) + '</span>' : '');
 
@@ -1278,7 +1288,7 @@
           '<td class="xl-grade-cell">' + esc(d.grade || '–') + '</td>' +
           '<td>' + renderModesPlain(d, 72) + '</td>' +
           '<td class="num" style="white-space:nowrap">' +
-            '<span class="xl-quota-num">' + esc(mainQ) + '</span>' + (main.length ? ' 名' : '') +
+            '<span class="xl-quota-num">' + esc(mainQ) + '</span>' + (mq ? mq.unit : '') +
             extraHtml +
           '</td>' +
           '<td style="white-space:nowrap">' +
@@ -1468,7 +1478,7 @@
       var rows = [
         ['報名期間', function (d) { return d.g.fallback ? '前一年資料（' + d.g.year + ' 學年度）' : E.fmt(d.g.start) + ' – ' + E.fmt(d.g.end) + '\n' + d.g.status.text; }],
         ['年級', function (d) { return d.grade || '–'; }],
-        ['名額', function (d) { return E.quotaParts(d).map(function (p) { return p.identity + ' ' + p.quota + ' 名'; }).join('\n') || '–'; }]
+        ['名額', function (d) { return E.quotaParts(d).map(function (p) { return p.identity + ' ' + p.quota + (p.tba ? '' : ' 名'); }).join('\n') || '–'; }]
       ].concat(labels.map(function (l) {
         return [l, function (d) { var p = E.detail(d).filter(function (x) { return x[0] === l; })[0]; return p ? p[1] : '–'; }];
       }));
