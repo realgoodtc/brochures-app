@@ -1,6 +1,7 @@
 /*!
  * 升學簡章查詢（正式前台，J 版 — 7C 依學校 ＋ 版本 6 依校系 整合定案版）
- * 掛載點：<div id="admission-brochures-app" data-base="資料網址/" [data-consult="洽詢連結"]></div>
+ * 掛載點：<div id="admission-brochures-app" data-base="資料網址/" [data-consult="洽詢連結"] [data-mode="staff"]></div>
+ * data-mode="staff" 是同仁版(篩選顯示系組數、並排比較可另存 PDF);沒寫是學生版,功能較精簡。
  * 純 Vanilla JavaScript 零外掛架構，完整保留 TBEngine 核心引擎。
  */
 (function () {
@@ -10,6 +11,7 @@
   root.setAttribute('data-tb-ready', '1');
   root.innerHTML = '';
   window.TB_SITE_ROOT = root;
+  window.TB_SITE_STAFF = root.getAttribute('data-mode') === 'staff';
   window.TB_SITE_BASE = (root.getAttribute('data-base') || '').replace(/\/?$/, '/');
 
   /*!
@@ -1008,6 +1010,9 @@
     'use strict';
     var E = window.TBEngine, st = E.st, esc = E.esc;
     var app = window.TB_SITE_ROOT;
+    // 學生版與同仁版共用同一份程式與資料,同仁版多:篩選選項的系組數、並排比較另存 PDF(使用者 2026-12-10)
+    var STAFF = !!window.TB_SITE_STAFF;
+    app.classList.toggle('is-staff', STAFF);
     var ui = {
       page: 1,
       xlOpen: {},          // 依校系表格展開列
@@ -1185,8 +1190,8 @@
         var counts = E.facet(key);
         box.querySelectorAll('[data-opt]').forEach(function (l) {
           var c = counts[l.dataset.opt] || 0;
-          l.querySelector('[data-count]').textContent = num(c);
-          l.title = num(c) + ' 個系組';
+          l.querySelector('[data-count]').textContent = STAFF ? num(c) : '';
+          if (STAFF) l.title = num(c) + ' 個系組';
           l.classList.toggle('is-empty', !c);
         });
       });
@@ -1203,7 +1208,7 @@
       E.touch();
       var res = E.compute();
       var tile = function (k, label, n, on) {
-        return '<button type="button" class="b-tile g-tab' + (n ? '' : ' is-zero') + '" data-status="' + esc(k) + '" data-k="' + esc(label) + '" aria-pressed="' + on + '"><span>' + esc(label) + '</span> <b>' + num(n) + '</b></button>';
+        return '<button type="button" class="b-tile g-tab' + (n ? '' : ' is-zero') + '" data-status="' + esc(k) + '" data-k="' + esc(label) + '" aria-pressed="' + on + '"><span>' + esc(label) + '</span>' + (STAFF ? ' <b>' + num(n) + '</b>' : '') + '</button>'; // 學生版不顯示筆數
       };
       el('tb-ribbon').innerHTML = tile('', '全部', total, !rule || !rule.v.length) + RIBBON.map(function (k) {
         return tile(k, k, counts[k] || 0, !!rule && rule.op === 'any' && rule.v.indexOf(k) >= 0);
@@ -1686,7 +1691,7 @@
         '<button type="button" id="tb-cmpClear">清空</button></div>' : '';
       if (!ui.cmpOpen || n < 2) { el('tb-cmp').innerHTML = ''; ui.cmpOpen = ui.cmpOpen && n >= 2; return; }
       el('tb-cmp').innerHTML = '<div class="f-cmp" role="dialog" aria-modal="true" aria-labelledby="tb-cmpTitle"><div class="f-cmp-box">' +
-        '<div class="f-cmp-head"><div><h2 id="tb-cmpTitle">並排比較</h2><p>不同的地方以底色標出。</p></div><div class="f-cmp-acts"><button type="button" class="f-cmp-pdf" id="tb-cmpPdf">另存 PDF</button><button type="button" class="f-cmp-close" id="tb-cmpClose">關閉</button></div></div>' +
+        '<div class="f-cmp-head"><div><h2 id="tb-cmpTitle">並排比較</h2><p>不同的地方以底色標出。</p></div><div class="f-cmp-acts">' + (STAFF ? '<button type="button" class="f-cmp-pdf" id="tb-cmpPdf">另存 PDF</button>' : '') + '<button type="button" class="f-cmp-close" id="tb-cmpClose">關閉</button></div></div>' +
         '<div class="f-cmp-scroll"><table class="f-cmp-n' + n + '"><colgroup><col class="f-cmp-lab">' + ds.map(function () { return '<col>'; }).join('') + '</colgroup>' +
         '<thead><tr><th class="f-cmp-corner"></th>' + ds.map(function (d) {
           return '<th scope="col"><div class="f-cmp-th"><span class="f-cmp-dept">' + esc(d.dept) + '</span>' +
@@ -1776,7 +1781,7 @@
       var pages = Math.max(1, Math.ceil(total / size));
       if (ui.page > pages) ui.page = pages;
       if (!res.depts.length) {
-        list.innerHTML = favNoteHtml() + '<div class="b-empty"><h3>沒有符合的系組</h3><p>數字是 0 的選項不會有結果。試著取消一個條件，或改成「符合任一」。</p><a href="' + esc(E.CONSULT_URL) + '" target="_blank" rel="noopener noreferrer">找不到想報考的校系？由顧問為您查詢</a></div>';
+        list.innerHTML = favNoteHtml() + '<div class="b-empty"><h3>沒有符合的系組</h3><p>' + (STAFF ? '數字是 0 的選項不會有結果。' : '') + '試著取消一個條件，或改成「符合任一」。</p><a href="' + esc(E.CONSULT_URL) + '" target="_blank" rel="noopener noreferrer">找不到想報考的校系？由顧問為您查詢</a></div>';
         el('tb-pager').innerHTML = '';
         return;
       }
