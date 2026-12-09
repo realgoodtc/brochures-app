@@ -1515,6 +1515,18 @@
   font-weight: 700;
 }
 #admission-brochures-app .f-cmp-close:hover { background: var(--head-bg); border-color: var(--head-bg); color: #fff; }
+/* 並排比較:另存 PDF(開列印視窗) */
+#admission-brochures-app .f-cmp-acts { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+#admission-brochures-app .f-cmp-pdf {
+  padding: 6px 16px;
+  border: 1px solid var(--primary);
+  border-radius: 8px;
+  background: var(--primary);
+  color: #fff;
+  font-weight: 700;
+  white-space: nowrap;
+}
+#admission-brochures-app .f-cmp-pdf:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
 #admission-brochures-app .f-cmp-scroll {
   flex: 1 1 auto;
   min-height: 0;
@@ -1811,3 +1823,29 @@ html.i-noscroll { overflow: hidden; }
 #admission-brochures-app :where(li) { margin: 0; }
 #admission-brochures-app :where(a) { box-shadow: none; }
 #admission-brochures-app :where(table) { margin: 0; }
+
+/* 切換管道時:資料下載與重畫期間清單變淡,畫面立刻有反應 */
+#admission-brochures-app #tb-list.is-loading { opacity: .45; pointer-events: none; cursor: progress; transition: opacity .12s; }
+
+/* 只看收藏:其他管道的收藏、找不到的收藏提示 */
+#admission-brochures-app .b-favnote {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: calc(13px + var(--site-font-bump, 0px));
+}
+#admission-brochures-app .b-favnote p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+#admission-brochures-app .b-favnote p + p { margin-top: 6px; }
+#admission-brochures-app .b-favnote-btn {
+  padding: 3px 10px;
+  border: 1px solid var(--primary-border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--primary-dark);
+  font-weight: 700;
+  cursor: pointer;
+}
+#admission-brochures-app .b-favnote-btn:hover { background: var(--primary-soft); }
