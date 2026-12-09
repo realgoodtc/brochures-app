@@ -239,7 +239,23 @@
         var basis = own.length ? own : g.rows;
         var cnt = {}, best = null;
         basis.forEach(function (r) { var k = r.start + '-' + r.end; cnt[k] = (cnt[k] || 0) + 1; if (!best || cnt[k] > cnt[best]) best = k; });
-        g.url = basis[0].url;
+        g.url = basis[0].url; g.page = basis[0].page;
+        // 聯招另有自己的簡章或招生頁面時,卡片標題下多一列(台聯大等,使用者 2026-12-09 選方案 A)
+        g.joints = [];
+        if (own.length) {
+          var jm = {};
+          g.rows.forEach(function (r) {
+            if (!r.joint) return;
+            var j = jm[r.joint];
+            if (!j) { j = jm[r.joint] = { joint: r.joint, jointName: r.jointName, url: r.url, page: r.page, cnt: {} }; g.joints.push(j); }
+            var dk = r.start + '-' + r.end; j.cnt[dk] = (j.cnt[dk] || 0) + 1;
+          });
+          g.joints = g.joints.filter(function (j) { return (j.url && j.url !== g.url) || (j.page && j.page !== g.page); });
+          g.joints.forEach(function (j) {
+            var b = Object.keys(j.cnt).sort(function (x, y) { return j.cnt[y] - j.cnt[x]; })[0].split('-');
+            j.start = b[0]; j.end = b[1];
+          });
+        }
         g.start = best.split('-')[0]; g.end = best.split('-')[1];
         g.fallback = st.year === 'auto' && latestYear && g.year < latestYear;
         g.status = g.fallback ? { key: 'old', text: g.year + ' 學年度資料', left: null } : status(g.start, g.end);
@@ -345,7 +361,7 @@
       var map = {}, out = [];
       list.forEach(function (r) {
         var k = r.department + '|' + r.grade + '|' + (r.group || '') + '|' + r.joint;
-        if (!map[k]) { map[k] = { key: r.id, dept: r.department, grade: r.grade, group: r.group || '', joint: r.joint, jointName: r.jointName, start: r.start, end: r.end, url: r.url, rows: [], g: r.g }; out.push(map[k]); }
+        if (!map[k]) { map[k] = { key: r.id, dept: r.department, grade: r.grade, group: r.group || '', joint: r.joint, jointName: r.jointName, start: r.start, end: r.end, url: r.url, page: r.page, rows: [], g: r.g }; out.push(map[k]); }
         map[k].rows.push(r);
       });
       var GRADE_ORDER = { '': 0, '二年級': 2, '三年級': 3, '四年級': 4 };
@@ -1176,7 +1192,7 @@
           lines.push(p[0] + '：' + String(p[1]).replace(/\n/g, '；'));
         }
       });
-      var u = E.brochureUrl(g);
+      var u = E.brochureUrl(d);
       if (u) lines.push('簡章：' + u);
       return lines.join('\n');
     }
@@ -1186,7 +1202,7 @@
       var g = d.g;
       var slotIdx = !isMobileSheet() ? ui.pinned.indexOf(d.key) : -1;
       var slotCls = slotIdx === 0 ? ' is-slot-top' : (slotIdx === 1 ? ' is-slot-bottom' : '');
-      var jointWhen = d.joint && !g.fallback && (d.start !== g.start || d.end !== g.end)
+      var jointWhen = d.joint && !g.fallback && (d.start !== g.start || d.end !== g.end) && !g.joints.some(function (j) { return j.joint === d.joint; })
         ? '<span class="m-joint-when">聯招報名 ' + E.fmtShort(d.start) + '–' + E.fmtShort(d.end) + '</span>' : '';
       return '<div class="m-tile' + slotCls + (ui.pick[d.key] ? ' is-picked' : '') + '" data-open="' + esc(d.key) + '" role="button" tabindex="0">' +
         '<div class="m-tile-top">' +
@@ -1234,6 +1250,29 @@
       }).join('');
     }
 
+    // 聯招另有簡章或招生頁面時,學校標題下多一列:聯招名稱、報名日期、聯招簡章與招生頁面(使用者 2026-12-09 選方案 A)
+    function jointBarsHtml(f) {
+      var g = f.g;
+      return g.joints.map(function (j) {
+        var n = f.depts.filter(function (d) { return d.joint === j.joint; }).length;
+        if (!n) return '';
+        var short = jointShort(j.joint), url = E.brochureUrl(j), pageUrl = E.brochureUrl({ url: j.page });
+        var dr = dateRangeText(g, j);
+        return '<div class="m-joint-bar">' +
+          '<div class="m-joint-left">' +
+            '<span class="m-joint-tag" title="' + esc(j.jointName || j.joint) + '">' + esc(short) + '</span>' +
+            (j.jointName ? '<span class="m-joint-full">' + esc(j.jointName) + '</span>' : '') +
+            '<span class="m-joint-count">' + n + ' 個系組標(' + esc(short) + ')</span>' +
+          '</div>' +
+          '<div class="m-head-right">' +
+            (dr ? '<span class="m-date">' + esc(dr) + '</span>' : '') +
+            (url ? '<a class="m-dl m-joint-dl" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" aria-label="下載 ' + esc(j.jointName || j.joint) + ' 簡章(另開新視窗)">' + esc(short) + '簡章</a>' : '') +
+            (pageUrl ? '<a class="m-dl m-page m-joint-page" href="' + esc(pageUrl) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(j.jointName || j.joint) + ' 招生頁面(另開新視窗)">' + esc(short) + '招生頁面</a>' : '') +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
     function schoolCardHtml(f) {
       var g = f.g, url = E.brochureUrl(g), pageUrl = E.brochureUrl({ url: g.page }), hidden = g.rows.length - f.rows.length;
       var dr = dateRangeText(g);
@@ -1250,6 +1289,7 @@
             (pageUrl ? '<a class="m-dl m-page" href="' + esc(pageUrl) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(g.school) + ' 招生頁面（另開新視窗）">學校招生頁面</a>' : '') +
           '</div>' +
         '</header>' +
+        jointBarsHtml(f) +
         '<div class="m-school-body">' +
           schoolBodyHtml(f) +
           (hidden > 0 ? '<p class="b-hidden">此校另有不符合條件的資料 ' + hidden + ' 筆</p>' : '') +
@@ -1264,7 +1304,7 @@
       var dInd = st.sort === 'deadline' ? '↑' : (st.sort === 'deadline-desc' ? '↓' : '↕');
       var tbody = '';
       slice.forEach(function (d) {
-        var g = d.g, url = E.brochureUrl(g);
+        var g = d.g, url = E.brochureUrl(d);
         var isOpen = !!ui.xlOpen[d.key];
         var meta = g.region || '';
         var dr = dateRangeText(g, d);
@@ -1356,7 +1396,7 @@
       }
 
       var cardsHtml = ui.pinned.map(function (key, i) {
-        var d = findDept(key), g = d.g, url = E.brochureUrl(g);
+        var d = findDept(key), g = d.g, url = E.brochureUrl(d);
         var isTop = i === 0;
         var isLocked = !!ui.locked[key];
         var info = E.detail(d, { quota: true });
@@ -1428,7 +1468,7 @@
         document.documentElement.classList.remove('i-noscroll');
         return;
       }
-      var g = d.g, url = E.brochureUrl(g), info = E.detail(d, { quota: true });
+      var g = d.g, url = E.brochureUrl(d), info = E.detail(d, { quota: true });
       var metaLine = [g.region, g.school, d.grade].filter(Boolean).join(' · ');
       var dr = dateRangeText(g, d);
       document.documentElement.classList.add('i-noscroll');
