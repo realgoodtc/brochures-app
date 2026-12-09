@@ -345,15 +345,45 @@
     }
 
     function terms() { return st.q.trim().toLowerCase().replace(/臺/g, '台').split(/\s+/).filter(Boolean); }
+    // 考科常用簡稱(使用者 2026-12-09):搜尋簡稱時同時找完整名稱。只展開表上的簡稱,不對考科做模糊比對(「普物」會配到「普通生物學」)
+    // 試算表「考科簡稱」有發布時以試算表為準(init 讀 manifest.subject_alias);這裡是沒發布時的內建表(app.js 與 web/preview/compare/engine.js 同步)
+    var SUBJECT_ALIAS = {
+      '自控': ['自動控制'], '工數': ['工程數學'], '線代': ['線性代數'], '高微': ['高等微積分'], '工統': ['工程統計'], '數統': ['數理統計'], '機統': ['機率與統計', '機率統計'], '計概': ['計算機概論'],
+      '資結': ['資料結構'], '計組': ['計算機組織'], '作系': ['作業系統'], '程設': ['程式設計'], '資安': ['資訊安全'], '資管': ['資訊管理'], '資概': ['資訊概論', '資訊科學概論'], '普物': ['普通物理'],
+      '普化': ['普通化學'], '普生': ['普通生物'], '分生': ['分子生物'], '細生': ['細胞生物'], '分化': ['分析化學'], '儀分': ['儀器分析'], '生化': ['生物化學'], '材力': ['材料力學'], '流力': ['流體力學'],
+      '工力': ['工程力學'], '土力': ['土壤力學'], '化熱': ['化工熱力'], '單操': ['單元操作'], '反工': ['反應工程'], '工圖': ['工程圖學'], '訊系': ['訊號與系統', '信號與系統'], '信號': ['訊號'], '訊號': ['信號'],
+      '通原': ['通訊原理'], '管概': ['管理學', '管理概論'], '財管': ['財務管理'], '組行': ['組織行為'], '作研': ['作業研究'], '品管': ['品質管理', '品質管制'], '生管': ['生產管理'], '行銷': ['行銷管理'],
+      '中會': ['中級會計'], '初會': ['初級會計'], '個經': ['個體經濟'], '總經': ['總體經濟'], '經原': ['經濟學原理'], '貨銀': ['貨幣銀行'], '國貿': ['國際貿易'], '社統': ['社會統計'], '教統': ['教育統計'],
+      '心統': ['心理統計'], '研方': ['研究方法', '研究法'], '教概': ['教育概論'], '教心': ['教育心理'], '教哲': ['教育哲學'], '教社': ['教育社會學'], '心測': ['心理測驗', '測驗與評量'], '發心': ['發展心理'],
+      '社心': ['社會心理'], '變心': ['變態心理'], '大傳': ['大眾傳播'], '傳理': ['傳播理論'], '比政': ['比較政治'], '國關': ['國際關係'], '公行': ['公共行政'], '民訴': ['民事訴訟法'], '刑訴': ['刑事訴訟法'],
+      '行法': ['行政法'], '英作': ['英文作文', '英文寫作'], '文概': ['文學概論'], '語概': ['語言學概論']
+    };
+    function aliasTable(o) {
+      var out = {};
+      Object.keys(o).forEach(function (k) {
+        var key = norm(k), full = [].concat(o[k] || []).map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+        if (key && full.length) out[key] = full;
+      });
+      return out;
+    }
+    /** 每個搜尋詞連同簡稱展開後的寫法:[[詞, 完整名稱...], ...] */
+    function termGroups() {
+      return terms().map(function (t) { return [t].concat((SUBJECT_ALIAS[t] || []).map(norm)); });
+    }
+    /** 有展開的簡稱:[{ term, full: [...] }],搜尋框下方提示用 */
+    function aliasHints() {
+      return terms().filter(function (t) { return SUBJECT_ALIAS[t]; }).map(function (t) { return { term: t, full: SUBJECT_ALIAS[t] }; });
+    }
     function fuzzyRe(term) { return new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').split('').join('[^|]*')); }
 
     function baseFilter() {
-      var ts = terms(), res = st.fuzzy ? ts.map(fuzzyRe) : [];
+      var ts = terms(), gs = termGroups(), res = st.fuzzy ? ts.map(fuzzyRe) : [];
       return function (r) {
         if (st.favOnly && favorites.indexOf(r.id) < 0) return false;
         if (st.hideClosed && r.x.statusKey === 'closed') return false;
         for (var i = 0; i < ts.length; i++) {
-          if (r.search.indexOf(ts[i]) < 0 && r.x.examSearch.indexOf(ts[i]) < 0 && !(st.fuzzy && res[i].test(r.search))) return false;
+          var hit = gs[i].some(function (t) { return r.search.indexOf(t) >= 0 || r.x.examSearch.indexOf(t) >= 0; });
+          if (!hit && !(st.fuzzy && res[i].test(r.search))) return false;
         }
         return true;
       };
@@ -661,7 +691,7 @@
     }
 
     function highlight(text, q) {
-      var s = esc(text), ts = q === undefined ? terms() : q;
+      var s = esc(text), ts = q === undefined ? [].concat.apply([], termGroups()) : q;
       if (!ts.length) return s;
       var pat = ts.map(function (t) { return esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/台/g, '[台臺]'); }).join('|');
       return s.replace(new RegExp('(' + pat + ')', 'gi'), '<mark>$1</mark>');
@@ -934,6 +964,8 @@
       var current = manifest ? snapshot() : null;
       return fetchJson(base + 'manifest.json').then(function (m) {
         manifest = m;
+        // 考科簡稱表:試算表「考科簡稱」發布到 manifest.subject_alias 就整份用它,沒有時用內建表
+        if (m.subject_alias && typeof m.subject_alias === 'object') SUBJECT_ALIAS = aliasTable(m.subject_alias);
         channels = m.channels.map(function (c) { return c.channel; });
         var saved0 = current || readHash();
         if (saved0) restore(saved0);
@@ -957,7 +989,7 @@
       optionsFor: optionsFor, availableFields: availableFields, addRule: addRule, removeRule: removeRule, ruleOf: ruleOf, fieldRule: fieldRule,
       applyPreset: applyPreset, presets: presets, clearAll: clearAll, toggleValue: toggleValue, ruleText: ruleText, hasValue: hasValue, emptyValue: emptyValue,
       summary: summary, summaryLine: summaryLine, quotaParts: quotaParts, mainQuota: mainQuota, detail: detail, OP_NAMES: OP_NAMES,
-      opButtons: opButtons, valueEditor: valueEditor, editorClick: editorClick, editorInput: editorInput, pruneEmpty: pruneEmpty, highlight: highlight, brochureUrl: brochureUrl, comparePdf: comparePdf, examQuota: examQuota,
+      opButtons: opButtons, valueEditor: valueEditor, editorClick: editorClick, editorInput: editorInput, pruneEmpty: pruneEmpty, highlight: highlight, aliasHints: aliasHints, brochureUrl: brochureUrl, comparePdf: comparePdf, examQuota: examQuota,
       isFav: isFav, toggleFav: toggleFav, favCount: favCount, favTotal: favTotal, favElsewhere: favElsewhere, clearMissingFav: clearMissingFav, onFiles: onFiles, shareFav: shareFav, copy: copy,
       saveSet: saveSet, removeSaved: removeSaved, savedSets: savedSets, syncHash: syncHash, hash: hash, shownFields: shownFields, defaultShownFields: defaultShownFields, setShownFields: setShownFields,
       channelStats: channelStats, channelYears: function () { return channelYears(st.channel); },
@@ -1038,6 +1070,7 @@
               '<label class="sr" for="tb-q">搜尋校名、系名或考科</label>' +
               '<input type="search" id="tb-q" placeholder="搜尋校名、系名或考科，多個條件用空白分開（例如：清大 資工）" autocomplete="off">' +
             '</div>' +
+            '<p class="b-qhint" id="tb-qhint" hidden></p>' +
             '<div class="j-status" id="tb-ribbon" role="group" aria-label="依報名狀態篩選"></div>' +
             '<button type="button" class="f-favlink" id="tb-favOnly" aria-pressed="false">★ 收藏 <span id="tb-favN">0</span></button>' +
             '<a class="b-consult" href="' + esc(E.CONSULT_URL) + '" target="_blank" rel="noopener noreferrer">立即洽詢書審口試</a>' +
@@ -1764,9 +1797,16 @@
       el('tb-pager').innerHTML = html;
     }
 
+    // 搜尋詞是考科簡稱時,提示也搜尋了哪些完整名稱
+    function renderQHint() {
+      var box = el('tb-qhint'), hs = E.aliasHints();
+      box.hidden = !hs.length;
+      box.innerHTML = hs.length ? '也搜尋：' + hs.map(function (h) { return '<b>' + esc(h.term) + '</b> → ' + h.full.map(esc).join('、'); }).join('；') : '';
+    }
     function refresh(keepPage) {
       E.touch();
       if (!keepPage) ui.page = 1;
+      renderQHint();
       var res = renderRibbon();
       renderApplied();
       renderBar(res);

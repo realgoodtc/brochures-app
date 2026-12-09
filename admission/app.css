@@ -146,6 +146,9 @@
   color: var(--ink);
   font-size: calc(14px + var(--site-font-bump, 0px));
 }
+#admission-brochures-app .b-qhint { flex: 1 0 100%; margin: -2px 0 0; color: var(--ink-2); font-size: calc(12.5px + var(--site-font-bump, 0px)); }
+#admission-brochures-app .b-qhint[hidden] { display: none; }
+#admission-brochures-app .b-qhint b { color: var(--primary-dark); }
 #admission-brochures-app .b-search input:focus {
   outline: none;
   border-color: var(--primary);
