@@ -1530,6 +1530,10 @@
   white-space: nowrap;
 }
 #admission-brochures-app .f-cmp-pdf:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+#admission-brochures-app .f-cmp-only { padding: 6px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink-2); font-weight: 700; white-space: nowrap; }
+#admission-brochures-app .f-cmp-only[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft, #eef4ff); color: var(--primary); }
+#admission-brochures-app .f-cmp table.is-diffonly tbody tr:not(.is-diff) { display: none; }
+#admission-brochures-app .b-updated { color: var(--ink-3); font-size: calc(12.5px + var(--site-font-bump, 0px)); white-space: nowrap; }
 #admission-brochures-app .f-cmp-scroll {
   flex: 1 1 auto;
   min-height: 0;

@@ -128,7 +128,7 @@
     var st = {
       channel: '', year: 'auto', q: '', fuzzy: true, logic: 'all', rules: [], sort: 'default', view: 'school', hideClosed: false, favOnly: false
     };
-    var manifest = null, files = {}, expanded = {}, loaded = {}, fileIdCache = {}, fileListeners = [], rows = [], groups = [], latestYear = null, nextRule = 1, channels = [];
+    var manifest = null, siteCfg = {}, files = {}, expanded = {}, loaded = {}, fileIdCache = {}, fileListeners = [], rows = [], groups = [], latestYear = null, nextRule = 1, channels = [];
     var favorites = loadJson(FAV_KEY, []);
     var saved = loadJson(SAVED_KEY, []);
     var customFields = loadJson(FIELDS_KEY, {});
@@ -276,10 +276,53 @@
         return res.json();
       });
     }
+    // 資料存在瀏覽器(Cache Storage,使用者 2026-12-10):manifest 的 data_version 沒變就讀本機,第二次開頁不用重新下載;換版本後清掉舊的
+    var CACHE_NAME = 'tb-data', MANIFEST_KEY = 'tb_manifest';
+    function dataVer() { return manifest ? String(manifest.data_version || manifest.generated_at || '') : ''; }
+    function openCache() {
+      try { return !window.TB_DATA && window.caches && window.isSecureContext ? window.caches.open(CACHE_NAME) : null; } catch (e) { return null; }
+    }
+    function cacheKey(url, ver) { var u = new URL(url, window.location.href); u.searchParams.set('tbv', ver); return u.href; }
+    function cachedJson(url) {
+      var ver = dataVer(), open = ver && openCache();
+      if (!open) return fetchJson(url);
+      return open.then(function (c) {
+        var key = cacheKey(url, ver);
+        return c.match(key).then(function (hit) { return hit ? hit.json() : null; }).catch(function () { return null; }).then(function (data) {
+          if (data) return data;
+          return fetchJson(url).then(function (fresh) {
+            c.put(key, new Response(JSON.stringify(fresh), { headers: { 'Content-Type': 'application/json' } })).catch(function () {});
+            return fresh;
+          });
+        });
+      }, function () { return fetchJson(url); });
+    }
+    function pruneCache() {
+      var ver = dataVer(), open = ver && openCache();
+      if (!open) return;
+      open.then(function (c) {
+        return c.keys().then(function (keys) {
+          keys.forEach(function (req) { if (new URL(req.url).searchParams.get('tbv') !== ver) c.delete(req); });
+        });
+      }).catch(function () {});
+    }
+    // manifest 每次都向網路要(才知道有沒有新版);連不上時用上次存的,本機有資料就還能看
+    function getManifest(base) {
+      var url = base + 'manifest.json';
+      return fetchJson(url).then(function (m) {
+        if (!window.TB_DATA) { try { localStorage.setItem(MANIFEST_KEY, JSON.stringify({ base: base, m: m })); } catch (e) { /* 空間不足就不存 */ } }
+        return m;
+      }, function (err) {
+        var c = null;
+        try { c = JSON.parse(localStorage.getItem(MANIFEST_KEY) || 'null'); } catch (e) { c = null; }
+        if (c && c.base === base && c.m) return c.m;
+        throw err;
+      });
+    }
     function getFile(base, file) {
       // 存 Promise:預先載入和點選同時要同一個檔時只下載一次;失敗就清掉,下次重試
       if (!files[file]) {
-        files[file] = fetchJson(base + file).then(function (f) {
+        files[file] = cachedJson(base + file).then(function (f) {
           loaded[file] = f;
           fileListeners.forEach(function (fn) { try { fn(file); } catch (e) { console.error(e); } });
           return f;
@@ -750,8 +793,16 @@
     }
 
     function isFav(d) { return d.ids.some(function (id) { return favorites.indexOf(id) >= 0; }); }
+    // 收藏上限(使用者 2026-12-10):學生版 15 筆、同仁版 50 筆,試算表 Config 的 site_fav_max_student / site_fav_max_staff 可改(0 = 不限)
+    function favMax() {
+      var staff = !!window.TB_SITE_STAFF, v = siteCfg[staff ? 'fav_max_staff' : 'fav_max_student'];
+      var n = v === undefined || v === null || v === '' ? (staff ? 50 : 15) : Number(v);
+      return n > 0 ? n : Infinity;
+    }
+    /** 加入或取消收藏,回傳加入(true)或取消(false);超過上限時不加入,回傳 null */
     function toggleFav(ids) {
       var on = !ids.some(function (id) { return favorites.indexOf(id) >= 0; });
+      if (on && favorites.length + ids.filter(function (id) { return favorites.indexOf(id) < 0; }).length > favMax()) return null;
       ids.forEach(function (id) {
         var i = favorites.indexOf(id);
         if (on && i < 0) favorites.push(id);
@@ -797,6 +848,71 @@
       });
       if (all) out.missing = favorites.filter(function (id) { return !seen[id]; });
       return out;
+    }
+    // 收藏加入行事曆(使用者 2026-12-10):所有管道的收藏,報名開始、報名截止、簡章上的重要日期各一個全天事件;已過的日期不放;截止前一天早上提醒
+    function icsText(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+    function icsFold(line) {
+      var out = [], cur = '', n = 0;
+      for (var i = 0; i < line.length; i++) {
+        var ch = line[i], code = line.charCodeAt(i);
+        if (code >= 0xd800 && code <= 0xdbff && i + 1 < line.length) ch += line[++i];
+        var b = ch.length === 2 ? 4 : code < 0x80 ? 1 : code < 0x800 ? 2 : 3;
+        if (n + b > 75) { out.push(cur); cur = ' '; n = 1; }
+        cur += ch; n += b;
+      }
+      out.push(cur);
+      return out.join('\r\n');
+    }
+    function ymd(d) { return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); }
+    function hashText(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); }
+    function favRows() {
+      var want = {}, seen = {}, out = [];
+      favorites.forEach(function (id) { want[id] = true; });
+      channels.forEach(function (ch) {
+        channelFiles(ch).forEach(function (file) {
+          var f = loaded[file];
+          if (!f) return;
+          (expanded[file] || (expanded[file] = expandFile(f))).forEach(function (r) {
+            if (want[r.id] && !seen[r.id]) { seen[r.id] = true; out.push(r); }
+          });
+        });
+      });
+      return out;
+    }
+    /** 回傳 Promise<{ text: .ics 內容, n: 事件數 }>;會先把各管道資料下載完 */
+    function favCalendar() {
+      return Promise.all(channels.map(prefetch)).then(function () {
+        var t = today(), stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'), seen = {}, ev = [];
+        function add(date, kind, r, alarm) {
+          var d = toDate(date);
+          if (!d || d < t) return;
+          var dept = String(r.department || ''), name = r.school + ' ' + dept + (r.group && dept.indexOf(r.group) < 0 ? ' ' + r.group : '');
+          var k = date + '|' + kind + '|' + r.channel + '|' + name;
+          if (seen[k]) return;
+          seen[k] = true;
+          ev.push({ date: date, kind: kind, r: r, name: name, alarm: alarm, uid: hashText(k) });
+        }
+        favRows().forEach(function (r) {
+          add(r.start, '報名開始', r);
+          add(r.end, '報名截止', r, true);
+          (r.dates || []).forEach(function (x) { if (x[0] && String(x[1]).length === 8) add(String(x[1]), String(x[0]), r); });
+        });
+        ev.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+        var out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//admission-brochures//favorites//ZH', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsText('升學收藏日期')];
+        ev.forEach(function (e) {
+          var url = brochureUrl(e.r), end = toDate(e.date);
+          end.setDate(end.getDate() + 1);
+          out.push('BEGIN:VEVENT', 'UID:' + e.uid + '@admission-brochures', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + e.date, 'DTEND;VALUE=DATE:' + ymd(end),
+            'SUMMARY:' + icsText('【' + e.kind + '】' + e.name),
+            'DESCRIPTION:' + icsText([e.r.channel + ' ' + e.r.year + ' 學年度', url ? '簡章:' + url : '', '實際日期以學校公告為準'].filter(Boolean).join('\n')),
+            'TRANSP:TRANSPARENT');
+          if (/^https?:\/\//i.test(url)) out.push('URL:' + url);
+          if (e.alarm) out.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText('明天報名截止:' + e.name), 'TRIGGER:-PT15H', 'END:VALARM');
+          out.push('END:VEVENT');
+        });
+        out.push('END:VCALENDAR');
+        return { text: out.map(icsFold).join('\r\n') + '\r\n', n: ev.length };
+      });
     }
     function clearMissingFav() {
       var miss = favElsewhere().missing;
@@ -964,8 +1080,11 @@
     function init(base) {
       api.base = base;
       var current = manifest ? snapshot() : null;
-      return fetchJson(base + 'manifest.json').then(function (m) {
+      return getManifest(base).then(function (m) {
         manifest = m;
+        setTimeout(pruneCache, 3000);
+      // 網站設定(試算表 Config 發布到 manifest.site):收藏上限等;沒有時用預設
+      siteCfg = m.site && typeof m.site === 'object' ? m.site : {};
         // 考科簡稱表:試算表「考科簡稱」發布到 manifest.subject_alias 就整份用它,沒有時用內建表
         if (m.subject_alias && typeof m.subject_alias === 'object') SUBJECT_ALIAS = aliasTable(m.subject_alias);
         channels = m.channels.map(function (c) { return c.channel; });
@@ -974,7 +1093,7 @@
         var shared = '';
         try { shared = new URLSearchParams(window.location.search).get('fav') || ''; } catch (e) { shared = ''; }
         if (shared && !current) {
-          shared.split(',').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (id) { if (favorites.indexOf(id) < 0) favorites.push(id); });
+          shared.split(',').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (id) { if (favorites.indexOf(id) < 0 && favorites.length < favMax()) favorites.push(id); });
           saveJson(FAV_KEY, favorites);
           st.favOnly = true;
         }
@@ -991,8 +1110,8 @@
       optionsFor: optionsFor, availableFields: availableFields, addRule: addRule, removeRule: removeRule, ruleOf: ruleOf, fieldRule: fieldRule,
       applyPreset: applyPreset, presets: presets, clearAll: clearAll, toggleValue: toggleValue, ruleText: ruleText, hasValue: hasValue, emptyValue: emptyValue,
       summary: summary, summaryLine: summaryLine, quotaParts: quotaParts, mainQuota: mainQuota, detail: detail, OP_NAMES: OP_NAMES,
-      opButtons: opButtons, valueEditor: valueEditor, editorClick: editorClick, editorInput: editorInput, pruneEmpty: pruneEmpty, highlight: highlight, aliasHints: aliasHints, brochureUrl: brochureUrl, comparePdf: comparePdf, examQuota: examQuota,
-      isFav: isFav, toggleFav: toggleFav, favCount: favCount, favTotal: favTotal, favElsewhere: favElsewhere, clearMissingFav: clearMissingFav, onFiles: onFiles, shareFav: shareFav, copy: copy,
+      opButtons: opButtons, valueEditor: valueEditor, editorClick: editorClick, editorInput: editorInput, pruneEmpty: pruneEmpty, highlight: highlight, aliasHints: aliasHints, brochureUrl: brochureUrl, comparePdf: comparePdf, favCalendar: favCalendar, examQuota: examQuota,
+      isFav: isFav, toggleFav: toggleFav, favMax: favMax, favCount: favCount, favTotal: favTotal, favElsewhere: favElsewhere, clearMissingFav: clearMissingFav, onFiles: onFiles, shareFav: shareFav, copy: copy,
       saveSet: saveSet, removeSaved: removeSaved, savedSets: savedSets, syncHash: syncHash, hash: hash, shownFields: shownFields, defaultShownFields: defaultShownFields, setShownFields: setShownFields,
       channelStats: channelStats, channelYears: function () { return channelYears(st.channel); },
       latestYear: function () { return latestYear; }, generatedAt: function () { return manifest.generated_at; }, activeRules: activeRules, statusOf: status,
@@ -1090,6 +1209,7 @@
           '<div class="h-seg" id="tb-viewSeg" role="group" aria-label="顯示方式"></div>' +
           '<div class="b-applied" id="tb-applied" hidden></div>' +
           '<div class="h-right">' +
+            '<span class="b-updated" id="tb-updated"></span>' +
             '<div class="h-favshare" id="tb-favShare"></div>' +
             '<div class="j-sort" id="tb-bar"></div>' +
           '</div>' +
@@ -1244,10 +1364,35 @@
       el('tb-closeSide').textContent = '查看 ' + num(res.depts.length) + ' 個系組';
     }
 
+    // 收藏加入行事曆：下載 .ics,手機點開就能匯入行事曆
+    function saveCalendar() {
+      toast('準備行事曆檔…');
+      E.favCalendar().then(function (res) {
+        if (!res.n) return toast('收藏的系組沒有還沒到的日期');
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([res.text], { type: 'text/calendar;charset=utf-8' }));
+        a.download = '升學收藏日期.ics';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+        toast('已下載 ' + res.n + ' 個日期，打開檔案即可加入行事曆');
+      }, function () { toast('資料下載失敗，請稍後再試'); });
+    }
+    // 資料更新時間(使用者 2026-12-10):manifest.generated_at
+    function renderUpdated() {
+      var u = el('tb-updated'), t = new Date(E.generatedAt() || '');
+      if (!u) return;
+      if (isNaN(t)) { u.textContent = ''; return; }
+      var p = function (n) { return ('0' + n).slice(-2); };
+      u.textContent = '資料更新：' + t.getFullYear() + '/' + p(t.getMonth() + 1) + '/' + p(t.getDate());
+      u.title = '網站資料發布時間 ' + t.getFullYear() + '/' + p(t.getMonth() + 1) + '/' + p(t.getDate()) + ' ' + p(t.getHours()) + ':' + p(t.getMinutes());
+    }
     function renderSaves() {
       if (el('tb-favShare').innerHTML) return;
       el('tb-favShare').innerHTML =
-        '<span>分享收藏</span>' +
+        '<span>收藏</span>' +
+        '<button type="button" class="b-link" data-share="ics">加入行事曆</button>' +
         '<button type="button" class="b-link" data-share="copy">複製連結</button>' +
         '<button type="button" class="b-link" data-share="line">LINE</button>' +
         '<button type="button" class="b-link" data-share="fb">Facebook</button>';
@@ -1665,7 +1810,7 @@
     function closeSheet() { ui.sheetKey = null; renderSheet(); }
 
     // ---------- 並排比較（最多 4 系） ----------
-    function cmpRows(ds) {
+    function cmpRows(ds, onlyDiff) {
       var labels = [];
       var fixed = ['報名期間', '年級', '名額'];
       ds.forEach(function (d) { E.detail(d).forEach(function (p) { if (labels.indexOf(p[0]) < 0 && fixed.indexOf(p[0]) < 0) labels.push(p[0]); }); });
@@ -1679,6 +1824,7 @@
       return rows.map(function (r) {
         var vals = ds.map(r[1]);
         var diff = ds.length > 1 && vals.some(function (v) { return v !== vals[0]; });
+        if (onlyDiff && !diff) return '';
         return '<tr' + (diff ? ' class="is-diff"' : '') + '><th scope="row">' + esc(r[0]) + '</th>' + vals.map(function (v) { return '<td>' + esc(v) + '</td>'; }).join('') + '</tr>';
       }).join('');
     }
@@ -1691,8 +1837,8 @@
         '<button type="button" id="tb-cmpClear">清空</button></div>' : '';
       if (!ui.cmpOpen || n < 2) { el('tb-cmp').innerHTML = ''; ui.cmpOpen = ui.cmpOpen && n >= 2; return; }
       el('tb-cmp').innerHTML = '<div class="f-cmp" role="dialog" aria-modal="true" aria-labelledby="tb-cmpTitle"><div class="f-cmp-box">' +
-        '<div class="f-cmp-head"><div><h2 id="tb-cmpTitle">並排比較</h2><p>不同的地方以底色標出。</p></div><div class="f-cmp-acts">' + (STAFF ? '<button type="button" class="f-cmp-pdf" id="tb-cmpPdf">另存 PDF</button>' : '') + '<button type="button" class="f-cmp-close" id="tb-cmpClose">關閉</button></div></div>' +
-        '<div class="f-cmp-scroll"><table class="f-cmp-n' + n + '"><colgroup><col class="f-cmp-lab">' + ds.map(function () { return '<col>'; }).join('') + '</colgroup>' +
+        '<div class="f-cmp-head"><div><h2 id="tb-cmpTitle">並排比較</h2><p>不同的地方以底色標出。</p></div><div class="f-cmp-acts"><button type="button" class="f-cmp-only" id="tb-cmpOnly" aria-pressed="' + !!ui.cmpOnly + '">只看不同</button>' + (STAFF ? '<button type="button" class="f-cmp-pdf" id="tb-cmpPdf">另存 PDF</button>' : '') + '<button type="button" class="f-cmp-close" id="tb-cmpClose">關閉</button></div></div>' +
+        '<div class="f-cmp-scroll"><table class="f-cmp-n' + n + (ui.cmpOnly ? ' is-diffonly' : '') + '"><colgroup><col class="f-cmp-lab">' + ds.map(function () { return '<col>'; }).join('') + '</colgroup>' +
         '<thead><tr><th class="f-cmp-corner"></th>' + ds.map(function (d) {
           return '<th scope="col"><div class="f-cmp-th"><span class="f-cmp-dept">' + esc(d.dept) + '</span>' +
             '<small>' + esc([d.g.region, d.g.school + (d.g.joint ? ' · ' + d.g.joint : '')].filter(Boolean).join(' · ')) + '</small></div>' +
@@ -1936,7 +2082,10 @@
         setPick(d.cmpbtn, !ui.pick[d.cmpbtn]);
         return refresh(true);
       }
-      if (d.fav) { E.toggleFav(d.fav.split(',')); return refresh(true); }
+      if (d.fav) {
+        if (E.toggleFav(d.fav.split(',')) === null) return toast('最多收藏 ' + E.favMax() + ' 筆，請先取消不需要的收藏');
+        return refresh(true);
+      }
       if (d.copy) {
         var targetDept = findDept(d.copy);
         if (targetDept) {
@@ -1967,13 +2116,15 @@
       if (d.all) { ui.showAll[d.all] = !ui.showAll[d.all]; return refresh(true); }
       if (d.share) {
         if (!E.favTotal()) return toast('先按系組旁的 ☆ 收藏，再分享');
+        if (d.share === 'ics') return saveCalendar();
         var done = E.shareFav(d.share);
         if (done && done.then && d.share === 'copy') done.then(function (ok) { toast(ok ? '已複製收藏連結' : '瀏覽器不允許複製'); });
         return;
       }
       if (t.id === 'tb-cmpOpen') { ui.cmpOpen = true; renderTray(); var c0 = el('tb-cmpClose'); if (c0) c0.focus(); return; }
       if (t.id === 'tb-cmpClose') { ui.cmpOpen = false; return renderTray(); }
-      if (t.id === 'tb-cmpPdf') { var pds = ui.pickOrder.map(function (k) { return ui.pick[k]; }).filter(Boolean); E.comparePdf(pds, cmpRows(pds)); return; }
+      if (t.id === 'tb-cmpPdf') { var pds = ui.pickOrder.map(function (k) { return ui.pick[k]; }).filter(Boolean); E.comparePdf(pds, cmpRows(pds, ui.cmpOnly)); return; }
+      if (t.id === 'tb-cmpOnly') { ui.cmpOnly = !ui.cmpOnly; t.setAttribute('aria-pressed', ui.cmpOnly); var tb0 = el('tb-cmp').querySelector('table'); if (tb0) tb0.classList.toggle('is-diffonly', ui.cmpOnly); return; }
       if (t.id === 'tb-cmpClear') { ui.pick = {}; ui.pickOrder = []; ui.cmpOpen = false; return refresh(true); }
       if (d.uncmp) { setPick(d.uncmp, false); return refresh(true); }
       if (t.id === 'tb-openSide2') { el('tb-side').classList.add('is-open'); return; }
@@ -2059,6 +2210,7 @@
     E.init(window.TB_SITE_BASE).then(function () {
       el('tb-q').value = st.q;
       full();
+      renderUpdated();
       E.prefetchAll();
     }).catch(function (err) {
       console.error(err);
