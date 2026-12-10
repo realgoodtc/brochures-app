@@ -1,6 +1,7 @@
 /*!
  * 升學簡章查詢（正式前台，J 版 — 7C 依學校 ＋ 版本 6 依校系 整合定案版）
  * 掛載點：<div id="admission-brochures-app" data-base="資料網址/" [data-consult="洽詢連結"] [data-mode="staff"]></div>
+ * data-token / data-token-url:外掛設了網站密鑰時帶的資料通行證與換新網址(Worker 驗證用)。
  * data-mode="staff" 是同仁版(篩選顯示系組數、並排比較可另存 PDF);沒寫是學生版,功能較精簡。
  * 純 Vanilla JavaScript 零外掛架構，完整保留 TBEngine 核心引擎。
  */
@@ -13,6 +14,8 @@
   window.TB_SITE_ROOT = root;
   window.TB_SITE_STAFF = root.getAttribute('data-mode') === 'staff';
   window.TB_SITE_BASE = (root.getAttribute('data-base') || '').replace(/\/?$/, '/');
+  window.TB_SITE_TOKEN = root.getAttribute('data-token') || '';
+  window.TB_TOKEN_URL = root.getAttribute('data-token-url') || '';
 
   /*!
    * 前台共用引擎：讀資料、規則比對、計數、收藏、網址狀態。
@@ -269,9 +272,25 @@
       return c ? c.years : [];
     }
 
-    function fetchJson(url) {
+    // 資料通行證(外掛設了網站密鑰時,使用者 2026-12-10 選 B):請求帶 X-TB-Token;Worker 回 401(過期)就向外掛換一張新的再試一次
+    var tokenWait = null;
+    function refreshToken() {
+      if (!tokenWait) {
+        tokenWait = fetch(window.TB_TOKEN_URL, { cache: 'no-store', credentials: 'same-origin' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) { tokenWait = null; if (d && d.token) { window.TB_SITE_TOKEN = d.token; return true; } return false; },
+            function () { tokenWait = null; return false; });
+      }
+      return tokenWait;
+    }
+    function fetchJson(url, retried) {
       if (window.TB_DATA) return Promise.resolve(window.TB_DATA[url]);
-      return fetch(url, { cache: 'no-cache' }).then(function (res) {
+      var opt = { cache: 'no-cache' };
+      if (window.TB_SITE_TOKEN) opt.headers = { 'X-TB-Token': window.TB_SITE_TOKEN };
+      return fetch(url, opt).then(function (res) {
+        if (res.status === 401 && !retried && window.TB_TOKEN_URL) {
+          return refreshToken().then(function (ok) { if (ok) return fetchJson(url, true); throw new Error('HTTP 401 ' + url); });
+        }
         if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + url);
         return res.json();
       });
