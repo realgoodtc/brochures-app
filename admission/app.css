@@ -1533,6 +1533,19 @@
 #admission-brochures-app .f-cmp-only { padding: 6px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink-2); font-weight: 700; white-space: nowrap; }
 #admission-brochures-app .f-cmp-only[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft, #eef4ff); color: var(--primary); }
 #admission-brochures-app .f-cmp table.is-diffonly tbody tr:not(.is-diff) { display: none; }
+#admission-brochures-app .f-cal .f-cmp-box { max-width: 640px; }
+#admission-brochures-app .f-cal-list { list-style: none; margin: 0; padding: 0; }
+#admission-brochures-app .f-cal-list li { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line-2); }
+#admission-brochures-app .f-cal-list li:last-child { border-bottom: 0; }
+#admission-brochures-app .f-cal-date { flex-shrink: 0; width: 92px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+#admission-brochures-app .f-cal-what { flex: 1; min-width: 0; line-height: 1.45; }
+#admission-brochures-app .f-cal-what b { margin-right: 6px; color: var(--ink); }
+#admission-brochures-app .f-cal-g { flex-shrink: 0; padding: 5px 12px; border: 1px solid var(--primary); border-radius: 8px; color: var(--primary); font-weight: 700; text-decoration: none; white-space: nowrap; }
+#admission-brochures-app .f-cal-g:hover { background: var(--primary); color: #fff; }
+@media (max-width: 560px) {
+  #admission-brochures-app .f-cal-list li { flex-wrap: wrap; gap: 4px 10px; }
+  #admission-brochures-app .f-cal-what { flex-basis: 100%; order: 3; }
+}
 #admission-brochures-app .b-updated { color: var(--ink-3); font-size: calc(12.5px + var(--site-font-bump, 0px)); white-space: nowrap; }
 #admission-brochures-app .f-cmp-scroll {
   flex: 1 1 auto;

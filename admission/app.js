@@ -898,10 +898,10 @@
       });
       return out;
     }
-    /** 回傳 Promise<{ text: .ics 內容, n: 事件數 }>;會先把各管道資料下載完 */
-    function favCalendar() {
+    /** 收藏系組還沒到的日期,依日期排序:[{ date, kind, name, r, alarm, uid, url, gcal }];會先把各管道資料下載完 */
+    function favEvents() {
       return Promise.all(channels.map(prefetch)).then(function () {
-        var t = today(), stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z'), seen = {}, ev = [];
+        var t = today(), seen = {}, ev = [];
         function add(date, kind, r, alarm) {
           var d = toDate(date);
           if (!d || d < t) return;
@@ -917,15 +917,29 @@
           (r.dates || []).forEach(function (x) { if (x[0] && String(x[1]).length === 8) add(String(x[1]), String(x[0]), r); });
         });
         ev.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+        ev.forEach(function (e) { e.url = brochureUrl(e.r); e.gcal = gcalUrl(e); });
+        return ev;
+      });
+    }
+    function calDetails(e) { return [e.r.channel + ' ' + e.r.year + ' 學年度', e.url ? '簡章:' + e.url : '', '實際日期以學校公告為準'].filter(Boolean).join('\n'); }
+    // 加到 Google 日曆(使用者 2026-12-11):打開 Google 日曆的新增畫面,標題、日期、說明都已填好,按儲存即可
+    function gcalUrl(e) {
+      var end = toDate(e.date);
+      end.setDate(end.getDate() + 1);
+      return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('【' + e.kind + '】' + e.name) +
+        '&dates=' + e.date + '/' + ymd(end) + '&details=' + encodeURIComponent(calDetails(e));
+    }
+    /** 回傳 Promise<{ text: .ics 內容, n: 事件數 }> */
+    function favCalendar() {
+      return favEvents().then(function (ev) {
+        var stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
         var out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//admission-brochures//favorites//ZH', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsText('升學收藏日期')];
         ev.forEach(function (e) {
-          var url = brochureUrl(e.r), end = toDate(e.date);
+          var end = toDate(e.date);
           end.setDate(end.getDate() + 1);
           out.push('BEGIN:VEVENT', 'UID:' + e.uid + '@admission-brochures', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + e.date, 'DTEND;VALUE=DATE:' + ymd(end),
-            'SUMMARY:' + icsText('【' + e.kind + '】' + e.name),
-            'DESCRIPTION:' + icsText([e.r.channel + ' ' + e.r.year + ' 學年度', url ? '簡章:' + url : '', '實際日期以學校公告為準'].filter(Boolean).join('\n')),
-            'TRANSP:TRANSPARENT');
-          if (/^https?:\/\//i.test(url)) out.push('URL:' + url);
+            'SUMMARY:' + icsText('【' + e.kind + '】' + e.name), 'DESCRIPTION:' + icsText(calDetails(e)), 'TRANSP:TRANSPARENT');
+          if (/^https?:\/\//i.test(e.url)) out.push('URL:' + e.url);
           if (e.alarm) out.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText('明天報名截止:' + e.name), 'TRIGGER:-PT15H', 'END:VALARM');
           out.push('END:VEVENT');
         });
@@ -1129,7 +1143,7 @@
       optionsFor: optionsFor, availableFields: availableFields, addRule: addRule, removeRule: removeRule, ruleOf: ruleOf, fieldRule: fieldRule,
       applyPreset: applyPreset, presets: presets, clearAll: clearAll, toggleValue: toggleValue, ruleText: ruleText, hasValue: hasValue, emptyValue: emptyValue,
       summary: summary, summaryLine: summaryLine, quotaParts: quotaParts, mainQuota: mainQuota, detail: detail, OP_NAMES: OP_NAMES,
-      opButtons: opButtons, valueEditor: valueEditor, editorClick: editorClick, editorInput: editorInput, pruneEmpty: pruneEmpty, highlight: highlight, aliasHints: aliasHints, brochureUrl: brochureUrl, comparePdf: comparePdf, favCalendar: favCalendar, examQuota: examQuota,
+      opButtons: opButtons, valueEditor: valueEditor, editorClick: editorClick, editorInput: editorInput, pruneEmpty: pruneEmpty, highlight: highlight, aliasHints: aliasHints, brochureUrl: brochureUrl, comparePdf: comparePdf, favCalendar: favCalendar, favEvents: favEvents, examQuota: examQuota,
       isFav: isFav, toggleFav: toggleFav, favMax: favMax, favCount: favCount, favTotal: favTotal, favElsewhere: favElsewhere, clearMissingFav: clearMissingFav, onFiles: onFiles, shareFav: shareFav, copy: copy,
       saveSet: saveSet, removeSaved: removeSaved, savedSets: savedSets, syncHash: syncHash, hash: hash, shownFields: shownFields, defaultShownFields: defaultShownFields, setShownFields: setShownFields,
       channelStats: channelStats, channelYears: function () { return channelYears(st.channel); },
@@ -1241,6 +1255,7 @@
       '<div id="tb-sheet"></div>' +
       '<div id="tb-tray"></div>' +
       '<div id="tb-cmp"></div>' +
+      '<div id="tb-cal"></div>' +
       '<div class="i-bottombar">' +
         '<button type="button" id="tb-openSide2">篩選條件</button>' +
         '<a href="' + esc(E.CONSULT_URL) + '" target="_blank" rel="noopener noreferrer">立即洽詢書審口試</a>' +
@@ -1384,7 +1399,32 @@
     }
 
     // 收藏加入行事曆：下載 .ics,手機點開就能匯入行事曆
+    // 加入行事曆(使用者 2026-12-11):先列出收藏的日期,每個日期可直接加到 Google 日曆;iPhone、Outlook 可一次下載全部(.ics)
     function saveCalendar() {
+      toast('整理收藏日期…');
+      E.favEvents().then(function (ev) {
+        if (!ev.length) return toast('收藏的系組沒有還沒到的日期');
+        ui.calEvents = ev;
+        renderCal();
+        var c = el('tb-calClose');
+        if (c) c.focus();
+      }, function () { toast('資料下載失敗，請稍後再試'); });
+    }
+    function closeCal() { ui.calEvents = null; renderCal(); }
+    function renderCal() {
+      var box = el('tb-cal');
+      if (!box) return;
+      var ev = ui.calEvents;
+      if (!ev) { box.innerHTML = ''; return; }
+      box.innerHTML = '<div class="f-cmp f-cal" role="dialog" aria-modal="true" aria-labelledby="tb-calTitle"><div class="f-cmp-box">' +
+        '<div class="f-cmp-head"><div><h2 id="tb-calTitle">加入行事曆</h2><p>收藏的系組有 ' + ev.length + ' 個還沒到的日期。用 Google 日曆請按各日期的按鈕；iPhone、Outlook 可一次下載全部。</p></div>' +
+        '<div class="f-cmp-acts"><button type="button" class="f-cmp-only" id="tb-calIcs">全部下載</button><button type="button" class="f-cmp-close" id="tb-calClose">關閉</button></div></div>' +
+        '<div class="f-cmp-scroll"><ul class="f-cal-list">' + ev.map(function (e) {
+          return '<li><span class="f-cal-date">' + esc(E.fmt(e.date)) + '</span><span class="f-cal-what"><b>' + esc(e.kind) + '</b>' + esc(e.name) + '</span>' +
+            '<a class="f-cal-g" href="' + esc(e.gcal) + '" target="_blank" rel="noopener" aria-label="把 ' + esc(e.kind + ' ' + e.name) + ' 加到 Google 日曆">Google 日曆</a></li>';
+        }).join('') + '</ul></div></div></div>';
+    }
+    function downloadIcs() {
       toast('準備行事曆檔…');
       E.favCalendar().then(function (res) {
         if (!res.n) return toast('收藏的系組沒有還沒到的日期');
@@ -2034,6 +2074,7 @@
     // ---------- 事件委派 ----------
     app.addEventListener('click', function (e) {
       if (e.target.classList && e.target.classList.contains('sheet-backdrop')) return closeSheet();
+      if (ui.calEvents && e.target.classList && e.target.classList.contains('f-cal')) return closeCal();
       if (ui.cmpOpen && e.target.classList && e.target.classList.contains('f-cmp')) { ui.cmpOpen = false; return renderTray(); }
 
       // 點擊連結本身時不觸發卡片/表格列展開
@@ -2140,6 +2181,8 @@
         if (done && done.then && d.share === 'copy') done.then(function (ok) { toast(ok ? '已複製收藏連結' : '瀏覽器不允許複製'); });
         return;
       }
+      if (t.id === 'tb-calClose') return closeCal();
+      if (t.id === 'tb-calIcs') return downloadIcs();
       if (t.id === 'tb-cmpOpen') { ui.cmpOpen = true; renderTray(); var c0 = el('tb-cmpClose'); if (c0) c0.focus(); return; }
       if (t.id === 'tb-cmpClose') { ui.cmpOpen = false; return renderTray(); }
       if (t.id === 'tb-cmpPdf') { var pds = ui.pickOrder.map(function (k) { return ui.pick[k]; }).filter(Boolean); E.comparePdf(pds, cmpRows(pds, ui.cmpOnly)); return; }
@@ -2203,6 +2246,7 @@
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       if (ui.sheetKey) return closeSheet();
+      if (ui.calEvents) return closeCal();
       if (ui.cmpOpen) { ui.cmpOpen = false; return renderTray(); }
       if (ui.openFacet) {
         var k = ui.openFacet;
