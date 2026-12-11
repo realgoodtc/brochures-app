@@ -1202,7 +1202,9 @@
     // 事件名稱都以 tb_ 開頭(tb_search、tb_favorite…),參數見 docs/PUBLISHING.md「六、使用數據」
     function track(name, p) {
       try {
-        var o = { event: 'tb_' + name, tb_channel: st.channel || '', tb_mode: STAFF ? 'staff' : 'student' };
+        // GTM 的資料層會記住上一個事件的值(切換管道時會帶到上次的搜尋字),沒用到的參數一律清成 undefined
+        var o = { event: 'tb_' + name, tb_channel: st.channel || '', tb_mode: STAFF ? 'staff' : 'student',
+          tb_query: undefined, tb_results: undefined, tb_action: undefined, tb_label: undefined, tb_count: undefined, tb_type: undefined };
         Object.keys(p || {}).forEach(function (k) { o['tb_' + k] = p[k]; });
         (window.dataLayer = window.dataLayer || []).push(o);
       } catch (e) { /* 數據不影響功能 */ }
