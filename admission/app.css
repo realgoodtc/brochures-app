@@ -409,6 +409,12 @@
 #admission-brochures-app .h-opts.is-sub { display: flex; flex-wrap: wrap; column-gap: 14px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line-2); }
 #admission-brochures-app .h-opts.is-sub[hidden] { display: none; }
 #admission-brochures-app .b-optq { margin-bottom: 6px; }
+/* 已選的學校:清單上方的標籤,按 × 取消 */
+#admission-brochures-app .b-picked { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+#admission-brochures-app .b-picked[hidden] { display: none; }
+#admission-brochures-app .b-picked button { padding: 2px 8px; border: 1px solid var(--primary-border); border-radius: 6px; background: var(--primary-soft); color: var(--primary-dark); font-size: calc(12.5px + var(--site-font-bump, 0px)); font-weight: 700; }
+/* 手機才用:條件摘要、面板的清除全部、分享收藏按鈕 */
+#admission-brochures-app .b-facet-sum, #admission-brochures-app .b-sideclear, #admission-brochures-app .h-sharebtn { display: none; }
 #admission-brochures-app .h-opts.is-school { display: grid; grid-template-columns: repeat(6, minmax(112px, 1fr)); column-gap: 10px; max-height: 320px; overflow-y: auto; }
 @media (max-width: 960px) { #admission-brochures-app .h-opts.is-school { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 760px) { #admission-brochures-app .h-opts.is-school { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -1722,7 +1728,11 @@ html.i-noscroll { overflow: hidden; }
 @media (max-width: 900px) {
   #admission-brochures-app .j { padding: 14px 14px 96px; }
   #admission-brochures-app .j-control { padding: 12px 14px; }
-  #admission-brochures-app .j-status { flex: 1 0 100%; flex-wrap: nowrap; }
+  /* 管道、報名狀態各一排左右滑,右邊漸層提示還有更多(使用者 2026-12-11) */
+  #admission-brochures-app .j-channels { -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); padding-right: 28px; }
+  #admission-brochures-app .j-status { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); padding-right: 22px; }
+  #admission-brochures-app .j-toolbar { flex-wrap: wrap; }
+  #admission-brochures-app .j-toolbar .f-favlink { flex: none; }
   #admission-brochures-app .j-toolbar .b-consult { display: none; }
   #admission-brochures-app .j-filters { display: none; }
   #admission-brochures-app .j-filters.is-open {
@@ -1757,12 +1767,22 @@ html.i-noscroll { overflow: hidden; }
     color: var(--ink);
     font-size: calc(15px + var(--site-font-bump, 0px));
     font-weight: 700;
-    pointer-events: none;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 0;
   }
   #admission-brochures-app .j-facets .b-facet.has-val .b-facet-head { background: none; }
-  #admission-brochures-app .j-facets .b-facet-head i { display: none; }
-  #admission-brochures-app .j-facets .b-facet-body,
-  #admission-brochures-app .j-facets .b-facet-body[hidden] {
+  #admission-brochures-app .j-facets .b-facet-head > span { flex: none; }
+  #admission-brochures-app .j-facets .b-facet-badge { display: none; }
+  #admission-brochures-app .b-facet-sum { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: var(--ink-3); font-style: normal; font-size: calc(13px + var(--site-font-bump, 0px)); font-weight: 600; }
+  #admission-brochures-app .b-facet.has-val .b-facet-sum { color: var(--primary-dark); }
+  #admission-brochures-app .j-facets .b-facet-head i { flex: none; transform: rotate(90deg); }
+  #admission-brochures-app .j-facets .b-facet-head[aria-expanded="true"] i { transform: rotate(-90deg); }
+  #admission-brochures-app .j-facets .b-facet-body[hidden] { display: none; }
+  #admission-brochures-app .h-opts.is-school { max-height: none; overflow: visible; }
+  #admission-brochures-app .b-sideclear { display: inline; margin-left: auto; }
+  #admission-brochures-app .j-filters-head { position: sticky; top: -18px; z-index: 2; margin: -18px -16px 0; padding: 16px 16px 10px; background: var(--surface); border-bottom: 1px solid var(--line-2); }
+  #admission-brochures-app .j-facets .b-facet-body {
     position: static;
     display: block;
     max-height: none;
@@ -1791,7 +1811,18 @@ html.i-noscroll { overflow: hidden; }
     color: #fff;
     font-weight: 700;
   }
-  #admission-brochures-app .h-right { margin-left: 0; width: 100%; justify-content: space-between; }
+  /* 依學校/依校系、分享、排序同一排;已套用條件換到下一排 */
+  #admission-brochures-app .j-subbar { gap: 8px; }
+  #admission-brochures-app .b-applied { order: 3; flex: 1 0 100%; min-width: 0; }
+  #admission-brochures-app .h-right { position: relative; margin-left: auto; flex-wrap: nowrap; gap: 8px; }
+  #admission-brochures-app .g-sort { font-size: 0; }
+  #admission-brochures-app .g-sort select { max-width: 118px; font-size: calc(13px + var(--site-font-bump, 0px)); }
+  #admission-brochures-app .j-subbar .h-seg button { padding: 0 10px; }
+  #admission-brochures-app .h-sharebtn { display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--primary-dark); font-size: calc(13px + var(--site-font-bump, 0px)); font-weight: 700; white-space: nowrap; }
+  #admission-brochures-app .h-favshare { display: none; }
+  #admission-brochures-app .h-favshare.is-open { position: absolute; top: calc(100% + 6px); right: 0; z-index: 650; display: flex; flex-direction: column; align-items: stretch; gap: 0; min-width: 160px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 10px 26px rgba(23, 38, 31, .14); }
+  #admission-brochures-app .h-favshare.is-open > span { padding: 4px 10px; font-size: calc(12px + var(--site-font-bump, 0px)); }
+  #admission-brochures-app .h-favshare.is-open .b-link { padding: 9px 10px; text-align: left; }
   #admission-brochures-app .i-bottombar {
     position: fixed;
     left: 0;

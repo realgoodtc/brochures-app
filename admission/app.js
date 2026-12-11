@@ -65,7 +65,7 @@
     }
 
     // 學校條件(使用者 2026-12-11):選項顯示簡稱、常查的學校排前面(前 41 所,其後只是簡稱);沒列在表上的去掉「國立」與財團法人字樣、「科技大學」縮成「科大」
-    var SCHOOL_SHORT = '國立臺灣大學:臺大,國立清華大學:清大,國立陽明交通大學:陽明交大,國立成功大學:成大,國立政治大學:政大,國立臺灣師範大學:臺師大,國立中央大學:中央,國立中興大學:中興,國立中山大學:中山,國立中正大學:中正,國立臺北大學:北大,國立臺灣科技大學:臺科大,國立臺北科技大學:北科大,國立彰化師範大學:彰師大,國立高雄師範大學:高師大,國立臺灣海洋大學:海大,國立東華大學:東華,國立暨南國際大學:暨大,國立嘉義大學:嘉大,國立高雄大學:高大,國立高雄科技大學:高科大,國立雲林科技大學:雲科大,國立臺北教育大學:北教大,臺北市立大學:北市大,輔仁大學:輔大,東吳大學:東吳,淡江大學:淡江,中原大學:中原,逢甲大學:逢甲,東海大學:東海,中國文化大學:文化,元智大學:元智,長庚大學:長庚,臺北醫學大學:北醫,高雄醫學大學:高醫,中國醫藥大學:中國醫,銘傳大學:銘傳,世新大學:世新,靜宜大學:靜宜,義守大學:義守,實踐大學:實踐,國立臺北商業大學:北商大,國立高雄餐旅大學:高餐大,國立臺中教育大學:中教大,國立臺灣體育運動大學:臺體大,國立臺灣藝術大學:臺藝大,國立臺南藝術大學:南藝大,國立臺北護理健康大學:北護大,國立臺北藝術大學:北藝大,國立體育大學:體大,國立臺南大學:南大,國立臺東大學:東大,國立聯合大學:聯大,國立宜蘭大學:宜大,國立金門大學:金大,國立屏東大學:屏大,中山醫學大學:中山醫,文藻外語大學:文藻,嘉南藥理大學:嘉藥,元培醫事科技大學:元培,德明財經科技大學:德明,中華醫事科技大學:華醫,馬偕醫學大學:馬偕醫,臺北城市科技大學:北城科大,台北海洋科技大學:北海科大,台南應用科技大學:南應大,宏國德霖科技大學:德霖科大,崇右影藝科技大學:崇右,中信金融管理學院:中信金融,德育護理健康學院:德育護理'.split(',').reduce(function (o, x, i) { x = x.split(':'); o[x[0]] = { s: x[1], i: i < 41 ? i : -1 }; return o; }, {});
+    var SCHOOL_SHORT = '國立臺灣大學:臺大,國立清華大學:清大,國立陽明交通大學:陽明交大,國立成功大學:成大,國立政治大學:政大,國立臺灣師範大學:臺師大,國立中央大學:中央,國立中興大學:中興,國立中山大學:中山,國立中正大學:中正,國立臺北大學:北大,國立臺灣科技大學:臺科大,國立臺北科技大學:北科大,國立彰化師範大學:彰師大,國立高雄師範大學:高師大,國立臺灣海洋大學:海大,國立東華大學:東華,國立暨南國際大學:暨大,國立嘉義大學:嘉大,國立高雄大學:高大,國立高雄科技大學:高科大,國立雲林科技大學:雲科大,國立臺北教育大學:北教大,臺北市立大學:北市大,輔仁大學:輔大,東吳大學:東吳,淡江大學:淡江,中原大學:中原,逢甲大學:逢甲,東海大學:東海,中國文化大學:文化,元智大學:元智,長庚大學:長庚,臺北醫學大學:北醫,高雄醫學大學:高醫,中國醫藥大學:中國醫,銘傳大學:銘傳,世新大學:世新,靜宜大學:靜宜,義守大學:義守,實踐大學:實踐,國立臺北商業大學:北商大,國立高雄餐旅大學:高餐大,國立臺中教育大學:中教大,國立臺灣體育運動大學:臺體大,國立臺灣藝術大學:臺藝大,國立臺南藝術大學:南藝大,國立臺北護理健康大學:北護大,國立臺北藝術大學:北藝大,國立體育大學:體大,國立臺南大學:南大,國立臺東大學:東大,國立聯合大學:聯大,國立宜蘭大學:宜大,國立金門大學:金大,國立屏東大學:屏大,中山醫學大學:中山醫,文藻外語大學:文藻,嘉南藥理大學:嘉藥,元培醫事科技大學:元培,德明財經科技大學:德明,中華醫事科技大學:華醫,馬偕醫學大學:馬偕醫,臺北城市科技大學:北城科大,台北海洋科技大學:北海科大,台南應用科技大學:南應大,宏國德霖科技大學:德霖科大,崇右影藝科技大學:崇右,中信金融管理學院:中信金融,德育護理健康學院:德育護理,黎明技術學院:黎明技院,南亞技術學院:南亞技院'.split(',').reduce(function (o, x, i) { x = x.split(':'); o[x[0]] = { s: x[1], i: i < 41 ? i : -1 }; return o; }, {});
     function schoolShort(name) { var h = SCHOOL_SHORT[name]; return h ? h.s : String(name || '').replace(/^.*財團法人/, '').replace(/^國立/, '').replace(/科技大學$/, '科大'); }
     var MULTI_OPS = [['any', '是其中之一'], ['not', '不是']];
     var MULTI_ALL_OPS = [['any', '符合其中之一'], ['all', '同時符合'], ['not', '排除']];
@@ -1263,7 +1263,7 @@
             '<a class="b-consult" href="' + esc(E.CONSULT_URL) + '" target="_blank" rel="noopener noreferrer">立即洽詢書審口試</a>' +
           '</div>' +
           '<div class="j-filters" id="tb-side" aria-label="篩選條件">' +
-            '<div class="j-filters-head"><b>篩選</b><div class="b-logic" role="group" aria-label="條件之間的關係" id="tb-logic" hidden></div></div>' +
+            '<div class="j-filters-head"><b>篩選</b><div class="b-logic" role="group" aria-label="條件之間的關係" id="tb-logic" hidden></div><button type="button" class="b-ghost b-sideclear" id="tb-sideClear">清除全部</button></div>' +
             '<div class="j-facets" id="tb-facets"></div>' +
             '<div class="b-side-foot"><button type="button" id="tb-closeSide"></button></div>' +
           '</div>' +
@@ -1273,6 +1273,7 @@
           '<div class="b-applied" id="tb-applied" hidden></div>' +
           '<div class="h-right">' +
             '<span class="b-updated" id="tb-updated"></span>' +
+            '<button type="button" class="h-sharebtn" id="tb-shareBtn" aria-expanded="false" aria-controls="tb-favShare">分享 ▾</button>' +
             '<div class="h-favshare" id="tb-favShare"></div>' +
             '<div class="j-sort" id="tb-bar"></div>' +
           '</div>' +
@@ -1304,8 +1305,9 @@
     var SCHOOL_SUBS = [['ownership', '公私立'], ['region', '地區'], ['kind', '大學/科大']];
     function isSub(k) { return SCHOOL_SUBS.some(function (x) { return x[0] === k; }); }
     function facetKeys() {
-      var keys = E.defaultShownFields().filter(function (k) { return k !== 'status' && !isSub(k); });
-      if (keys.indexOf('school') < 0) keys.splice(0, 0, 'school');
+      // 選擇學校固定排第一(使用者 2026-12-11:暑轉寒轉的年級放學校後面)
+      var keys = E.defaultShownFields().filter(function (k) { return k !== 'status' && k !== 'school' && !isSub(k); });
+      keys.splice(0, 0, 'school');
       return keys;
     }
     function schoolSubs() { return SCHOOL_SUBS.filter(function (x) { return E.optionsFor(x[0]).length >= 2; }); }
@@ -1335,7 +1337,7 @@
       var f = E.FIELDS[key], rule = E.fieldRule(key), v = rule ? rule.v : E.emptyValue(key);
       if (f.type === 'multi') {
         var opts = E.optionsFor(key), show = f.show || String;
-        return (key === 'school' ? schoolSubsHtml() + '<div class="b-input b-optq"><input type="search" data-optq aria-label="找學校" placeholder="打字找學校，例如：成大、中"></div>' : '') +
+        return (key === 'school' ? schoolSubsHtml() + '<div class="b-picked" data-picked hidden></div><div class="b-input b-optq"><input type="search" data-optq aria-label="找學校" placeholder="打字找學校，例如：成大、中"></div>' : '') +
           '<div class="h-opts' + (key === 'school' ? ' is-school' : '') + '">' + opts.map(function (o) {
           return '<label class="b-check" data-opt="' + esc(o) + '"' + (show(o) !== o ? ' title="' + esc(o) + '"' : '') + '><input type="checkbox" data-val="' + esc(o) + '"' + (v.indexOf(o) >= 0 ? ' checked' : '') + '><span>' + esc(show(o)) + '</span><em data-count></em></label>';
         }).join('') + '</div>' + modeHtml(key, rule);
@@ -1377,7 +1379,7 @@
         var open = ui.openFacet === k;
         return '<section class="b-facet" data-facet="' + k + '">' +
           '<button type="button" class="b-facet-head" data-fold="' + k + '" aria-expanded="' + open + '">' +
-            '<span>' + esc(k === 'school' ? '選擇學校' : E.FIELDS[k].label) + '<span class="b-facet-badge" data-badge hidden></span></span><i aria-hidden="true">›</i>' +
+            '<span>' + esc(k === 'school' ? '選擇學校' : E.FIELDS[k].label) + '<span class="b-facet-badge" data-badge hidden></span></span><em class="b-facet-sum" data-sum></em><i aria-hidden="true">›</i>' +
           '</button>' +
           '<div class="b-facet-body"' + (open ? '' : ' hidden') + '>' + facetBody(k) + '</div>' +
         '</section>';
@@ -1397,6 +1399,16 @@
           if (b) b.textContent = sn ? ' ' + sn : '';
         });
         badge.hidden = !n;
+        var sum = box.querySelector('[data-sum]'), show = f.show || String, parts = [];
+        if (key === 'school') SCHOOL_SUBS.forEach(function (x) { var sr = E.fieldRule(x[0]); if (sr && E.hasValue(sr)) parts = parts.concat(sr.v); });
+        if (rule && E.hasValue(rule)) parts = parts.concat(f.type === 'multi' ? rule.v.map(show) : [E.ruleText(rule).replace(f.label, '').replace(/^[：:\s]+/, '')]);
+        sum.textContent = parts.length ? (rule && rule.op === 'not' ? '排除 ' : '') + parts.join('、') : '不限';
+        var picked = box.querySelector('[data-picked]');
+        if (picked) {
+          var pv = rule && rule.v && rule.v.length ? rule.v : [];
+          picked.hidden = !pv.length;
+          picked.innerHTML = pv.map(function (v) { return '<button type="button" data-unpick="' + esc(v) + '" aria-label="取消選擇 ' + esc(show(v)) + '">' + esc(show(v)) + ' ×</button>'; }).join('');
+        }
         badge.textContent = n;
         box.classList.toggle('has-val', n > 0);
         box.classList.toggle('is-not', !!rule && rule.op === 'not');
@@ -2265,7 +2277,19 @@
       }
       if (t.id === 'tb-sheetClose') return closeSheet();
       if (d.all) { ui.showAll[d.all] = !ui.showAll[d.all]; return refresh(true); }
+      if (d.unpick) {
+        E.toggleValue('school', d.unpick);
+        var cb = facet && facet.querySelector('[data-val="' + d.unpick.replace(/"/g, '\\"') + '"]');
+        if (cb) cb.checked = false;
+        return refresh();
+      }
+      if (t.id === 'tb-shareBtn') {
+        var fs = el('tb-favShare'), op = !fs.classList.contains('is-open');
+        fs.classList.toggle('is-open', op); t.setAttribute('aria-expanded', op);
+        return;
+      }
       if (d.share) {
+        el('tb-favShare').classList.remove('is-open'); el('tb-shareBtn').setAttribute('aria-expanded', 'false');
         if (!E.favTotal()) return toast('先按系組旁的 ☆ 收藏，再分享');
         if (d.share === 'ics') return saveCalendar();
         track('share', { type: d.share });
@@ -2285,7 +2309,7 @@
       if (t.id === 'tb-closeSide') { el('tb-side').classList.remove('is-open'); return; }
       if (t.id === 'tb-favClean') { E.clearMissingFav(); return refresh(true); }
       if (t.id === 'tb-favOnly') { st.favOnly = !st.favOnly; return refresh(); }
-      if (t.id === 'tb-clear') { E.clearAll(); el('tb-q').value = ''; renderFacets(); return refresh(); }
+      if (t.id === 'tb-clear' || t.id === 'tb-sideClear') { E.clearAll(); el('tb-q').value = ''; renderFacets(); return refresh(); }
       if (d.open) return openDeptCard(d.open);
       if (d.xlrow) { ui.xlOpen[d.xlrow] = !ui.xlOpen[d.xlrow]; return refresh(true); }
     });
@@ -2331,7 +2355,10 @@
       }
     });
     document.addEventListener('click', function (e) {
-      if (ui.openFacet && !(e.target.closest && e.target.closest('.b-facet'))) {
+      var fs = el('tb-favShare');
+      if (fs && fs.classList.contains('is-open') && !(e.target.closest && e.target.closest('#tb-favShare, #tb-shareBtn'))) { fs.classList.remove('is-open'); el('tb-shareBtn').setAttribute('aria-expanded', 'false'); }
+      // 點到剛被重畫移除的元素(例如已選學校的 ×)不算點在外面;手機篩選面板內也不收起
+      if (ui.openFacet && e.target.isConnected && !(e.target.closest && e.target.closest('.b-facet, .j-filters.is-open'))) {
         ui.openFacet = null;
         syncDropdowns();
       }
