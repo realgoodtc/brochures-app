@@ -1363,11 +1363,11 @@
     function syncLogicVisibility() {
       var logicEl = el('tb-logic');
       if (!logicEl) return;
-      var activeCount = E.activeRules().filter(function (r) { return r.field !== 'status'; }).length;
-      logicEl.hidden = activeCount < 2;
+      logicEl.hidden = true; // 使用者 2026-12-11:不顯示「同時符合全部/符合任一」,條件一律同時符合
     }
 
     function renderFacets() {
+      st.logic = 'all'; // 舊分享連結帶「符合任一」也改回同時符合(切換鈕已拿掉)
       el('tb-logic').innerHTML =
         '<button type="button" data-logic="all" aria-pressed="' + (st.logic === 'all') + '">同時符合全部</button>' +
         '<button type="button" data-logic="any" aria-pressed="' + (st.logic === 'any') + '">符合任一</button>';
