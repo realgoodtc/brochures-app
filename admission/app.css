@@ -401,6 +401,10 @@
   color: var(--ink);
 }
 #admission-brochures-app .b-input input[type=number] { width: 76px; flex: none; }
+/* 學校條件:找學校框 + 兩欄簡稱清單,太長就在框內捲動 */
+#admission-brochures-app .b-optq { margin-bottom: 6px; }
+#admission-brochures-app .h-opts.is-school { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; min-width: 240px; max-height: 280px; overflow-y: auto; }
+#admission-brochures-app .h-opts.is-school .b-check[hidden] { display: none; }
 #admission-brochures-app .b-side-foot { display: none; }
 
 /* =========================================================

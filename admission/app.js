@@ -64,6 +64,9 @@
       return c.length ? c : ['筆試'];
     }
 
+    // 學校條件(使用者 2026-12-11):選項顯示簡稱、常查的學校排前面;沒列在表上的去掉「國立」與財團法人字樣
+    var SCHOOL_SHORT = '國立臺灣大學:臺大,國立清華大學:清大,國立陽明交通大學:陽明交大,國立成功大學:成大,國立政治大學:政大,國立臺灣師範大學:臺師大,國立中央大學:中央,國立中興大學:中興,國立中山大學:中山,國立中正大學:中正,國立臺北大學:北大,國立臺灣科技大學:臺科大,國立臺北科技大學:北科大,國立彰化師範大學:彰師大,國立高雄師範大學:高師大,國立臺灣海洋大學:海大,國立東華大學:東華,國立暨南國際大學:暨大,國立嘉義大學:嘉大,國立高雄大學:高大,國立高雄科技大學:高科大,國立雲林科技大學:雲科大,國立臺北教育大學:北教大,臺北市立大學:北市大,輔仁大學:輔大,東吳大學:東吳,淡江大學:淡江,中原大學:中原,逢甲大學:逢甲,東海大學:東海,中國文化大學:文化,元智大學:元智,長庚大學:長庚,臺北醫學大學:北醫,高雄醫學大學:高醫,中國醫藥大學:中國醫,銘傳大學:銘傳,世新大學:世新,靜宜大學:靜宜,義守大學:義守,實踐大學:實踐'.split(',').reduce(function (o, x, i) { x = x.split(':'); o[x[0]] = { s: x[1], i: i }; return o; }, {});
+    function schoolShort(name) { var h = SCHOOL_SHORT[name]; return h ? h.s : String(name || '').replace(/^.*財團法人/, '').replace(/^國立/, ''); }
     var MULTI_OPS = [['any', '是其中之一'], ['not', '不是']];
     var MULTI_ALL_OPS = [['any', '符合其中之一'], ['all', '同時符合'], ['not', '排除']];
     var FIELDS = {
@@ -72,6 +75,7 @@
       ownership: { label: '公私立', type: 'multi', ops: MULTI_OPS, group: '學校', options: ['國立', '私立'], get: function (r) { return r.type ? [r.type] : []; } },
       kind: { label: '學校體系', type: 'multi', ops: MULTI_OPS, group: '學校', options: ['大學', '科大'], get: function (r) { return r.kind ? [r.kind] : []; } },
       region: { label: '地區', type: 'multi', ops: MULTI_OPS, group: '學校', options: REGIONS, get: function (r) { return r.region ? [r.region] : []; } },
+      school: { label: '學校', type: 'multi', ops: MULTI_OPS, group: '學校', show: schoolShort, get: function (r) { return r.school ? [r.school] : []; } },
       joint: { label: '聯招', type: 'multi', ops: MULTI_OPS, group: '學校', get: function (r) { return r.joint ? [r.joint] : []; } },
       grade: { label: '年級', type: 'multi', ops: MULTI_OPS, group: '系所', options: ['二年級', '三年級', '四年級'], get: function (r) { return r.grade ? [r.grade] : []; } },
       identity: { label: '身分', type: 'multi', ops: MULTI_OPS, group: '系所', get: function (r) { return r.x.identity ? [r.x.identity] : []; } },
@@ -87,12 +91,12 @@
       time: { label: '上課時段', type: 'multi', ops: MULTI_ALL_OPS, multiValued: true, group: '在職', options: ['平日夜間', '週末假日', '平日白天'], get: function (r) { return r.x.time; } }
     };
     var DEFAULT_FIELDS = {
-      '暑轉': ['status', 'ownership', 'kind', 'grade', 'region', 'identity', 'examMode'],
-      '寒轉': ['status', 'ownership', 'kind', 'grade', 'region', 'identity', 'examMode'],
-      '特殊選才': ['status', 'ownership', 'kind', 'region', 'joint', 'examMode'],
-      '研究所甄試': ['status', 'ownership', 'kind', 'region', 'examMode'],
-      '研究所一般生': ['status', 'ownership', 'kind', 'region', 'examMode', 'identity'],
-      '在職專班': ['status', 'ownership', 'kind', 'region']
+      '暑轉': ['status', 'ownership', 'kind', 'grade', 'region', 'school', 'identity', 'examMode'],
+      '寒轉': ['status', 'ownership', 'kind', 'grade', 'region', 'school', 'identity', 'examMode'],
+      '特殊選才': ['status', 'ownership', 'kind', 'region', 'school', 'joint', 'examMode'],
+      '研究所甄試': ['status', 'ownership', 'kind', 'region', 'school', 'examMode'],
+      '研究所一般生': ['status', 'ownership', 'kind', 'region', 'school', 'examMode', 'identity'],
+      '在職專班': ['status', 'ownership', 'kind', 'region', 'school']
     };
     var NO_WRITTEN = ['書審', '面試', '術科'];
     var OLD_MODES = { '只審查': ['書審'], '無筆試': NO_WRITTEN };
@@ -110,7 +114,7 @@
     };
 
     var ASK = {
-      period: '報名期間要落在哪段時間?', ownership: '想讀國立還是私立?', kind: '大學還是科大?', region: '想在哪個地區?', joint: '要看哪個聯招?',
+      period: '報名期間要落在哪段時間?', ownership: '想讀國立還是私立?', kind: '大學還是科大?', region: '想在哪個地區?', school: '想看哪些學校?', joint: '要看哪個聯招?',
       grade: '要轉入幾年級?', identity: '用什麼身分報考?', quota: '名額至少要幾名?', group: '招生組別要有哪些字?', tags: '有沒有特別在意的規定?',
       isNew: '只看今年新增的系所嗎?', examMode: '偏好哪種考試方式?', examItem: '想考(或不想考)哪些科目?', bookShare: '書審要占多少?',
       oralShare: '面試要占多少?', years: '你有幾年工作年資?', time: '哪個時段方便上課?'
@@ -560,6 +564,7 @@
       var f = FIELDS[field], have = {};
       rows.forEach(function (r) { f.get(r).forEach(function (v) { have[v] = (have[v] || 0) + 1; }); });
       if (f.options) return f.options.filter(function (o) { return have[o]; });
+      if (field === 'school') return Object.keys(have).sort(function (a, b) { var x = SCHOOL_SHORT[a], y = SCHOOL_SHORT[b]; if (x || y) return x && y ? x.i - y.i : x ? -1 : 1; return (/^國立/.test(b) - /^國立/.test(a)) || have[b] - have[a]; });
       return Object.keys(have).sort(function (a, b) { return have[b] - have[a]; });
     }
 
@@ -597,7 +602,7 @@
     function ruleText(rule) {
       var f = FIELDS[rule.field], v = rule.v, op = f.ops.filter(function (o) { return o[0] === rule.op; })[0];
       var opText = op ? op[1] : '';
-      if (f.type === 'multi') return f.label + (rule.op === 'not' ? '排除 ' : rule.op === 'all' ? '同時 ' : '：') + v.join('、');
+      if (f.type === 'multi') return f.label + (rule.op === 'not' ? '排除 ' : rule.op === 'all' ? '同時 ' : '：') + v.map(f.show || String).join('、');
       if (f.type === 'text') return f.label + opText + '「' + v + '」';
       if (f.type === 'num') {
         if (rule.op === 'between') return f.label + ' ' + (v.a === undefined || v.a === '' ? '不限' : v.a) + '–' + (v.b === undefined || v.b === '' ? '不限' : v.b) + f.unit;
@@ -1147,6 +1152,7 @@
       summary: summary, summaryLine: summaryLine, quotaParts: quotaParts, mainQuota: mainQuota, detail: detail, OP_NAMES: OP_NAMES,
       opButtons: opButtons, valueEditor: valueEditor, editorClick: editorClick, editorInput: editorInput, pruneEmpty: pruneEmpty, highlight: highlight, aliasHints: aliasHints, brochureUrl: brochureUrl, comparePdf: comparePdf, favCalendar: favCalendar, favEvents: favEvents, examQuota: examQuota,
       isFav: isFav, toggleFav: toggleFav, favMax: favMax, favCount: favCount, favTotal: favTotal, favElsewhere: favElsewhere, clearMissingFav: clearMissingFav, onFiles: onFiles, shareFav: shareFav, copy: copy,
+      schoolShort: schoolShort,
       saveSet: saveSet, removeSaved: removeSaved, savedSets: savedSets, syncHash: syncHash, hash: hash, shownFields: shownFields, defaultShownFields: defaultShownFields, setShownFields: setShownFields,
       channelStats: channelStats, channelYears: function () { return channelYears(st.channel); },
       latestYear: function () { return latestYear; }, generatedAt: function () { return manifest.generated_at; }, activeRules: activeRules, statusOf: status,
@@ -1308,9 +1314,10 @@
     function facetBody(key) {
       var f = E.FIELDS[key], rule = E.fieldRule(key), v = rule ? rule.v : E.emptyValue(key);
       if (f.type === 'multi') {
-        var opts = E.optionsFor(key);
-        return '<div class="h-opts">' + opts.map(function (o) {
-          return '<label class="b-check" data-opt="' + esc(o) + '"><input type="checkbox" data-val="' + esc(o) + '"' + (v.indexOf(o) >= 0 ? ' checked' : '') + '><span>' + esc(o) + '</span><em data-count></em></label>';
+        var opts = E.optionsFor(key), show = f.show || String;
+        return (key === 'school' ? '<div class="b-input b-optq"><input type="search" data-optq aria-label="找學校" placeholder="打字找學校，例如：成大、中"></div>' : '') +
+          '<div class="h-opts' + (key === 'school' ? ' is-school' : '') + '">' + opts.map(function (o) {
+          return '<label class="b-check" data-opt="' + esc(o) + '"' + (show(o) !== o ? ' title="' + esc(o) + '"' : '') + '><input type="checkbox" data-val="' + esc(o) + '"' + (v.indexOf(o) >= 0 ? ' checked' : '') + '><span>' + esc(show(o)) + '</span><em data-count></em></label>';
         }).join('') + '</div>' + modeHtml(key, rule);
       }
       if (f.type === 'text') return '<div class="b-input"><input type="text" data-text="' + key + '" aria-label="' + esc(f.label) + '" placeholder="' + esc(f.placeholder || '') + '" value="' + esc(v) + '"></div>' + modeHtml(key, rule);
@@ -1322,6 +1329,15 @@
           (rule && rule.op === 'between' ? '<span>到</span><input type="number" min="0" data-num="b" data-key="' + key + '" aria-label="' + esc(f.label) + '上限" value="' + esc(b) + '">' : '') + '<span>' + f.unit + '</span></div>' + modeHtml(key, rule);
       }
       return '<div class="b-input"><input type="date" data-date="a" data-key="' + key + '" aria-label="起" value="' + esc(v.a || '') + '"><span>至</span><input type="date" data-date="b" data-key="' + key + '" aria-label="迄" value="' + esc(v.b || '') + '"></div>' + modeHtml(key, rule);
+    }
+
+    // 學校清單的找學校框:比對簡稱與全名,臺/台視為相同
+    function filterOpts(input) {
+      var q = input.value.trim().replace(/臺/g, '台');
+      input.closest('[data-facet]').querySelectorAll('[data-opt]').forEach(function (l) {
+        var hay = (l.dataset.opt + '|' + l.textContent).replace(/臺/g, '台');
+        l.hidden = !!q && hay.indexOf(q) < 0;
+      });
     }
 
     function syncLogicVisibility() {
@@ -2251,6 +2267,7 @@
     app.addEventListener('input', function (e) {
       var t = e.target;
       if (t.id === 'tb-q') { st.q = t.value; trackSearch(); return later(); }
+      if (t.dataset.optq !== undefined) { filterOpts(t); return; }
       if (t.dataset.text) {
         var tr = t.value.trim() ? E.fieldRule(t.dataset.text) || E.addRule(t.dataset.text) : E.fieldRule(t.dataset.text);
         if (tr) { tr.v = t.value; if (!t.value.trim()) E.removeRule(tr.id); }
