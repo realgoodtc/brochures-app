@@ -617,7 +617,7 @@
       var w = function (x) { return x[2] === null || x[2] === undefined ? '' : (x[3] === '%' ? ' ' + x[2] + '%' : (x[3] === '倍' ? ' ×' + x[2] : (x[3] === '分' ? ' ' + x[2] + ' 分' : ' ' + x[2]))); };
       var dt = function (x) { return x[4] && String(x[4]).length === 8 ? '(' + Number(String(x[4]).slice(4, 6)) + '/' + Number(String(x[4]).slice(6)) + ')' : ''; };
       var stages = [1, 2].map(function (s) { return exams.filter(function (x) { return x[0] === s; }); }).filter(function (a) { return a.length; });
-      var partsText = function (list, all) {
+      var partsText = function (list, all, upDate) {
         var parts = [], g = {}, written = null;
         var kidsOf = function (x) { return all && !topOnly ? all.filter(function (k) { return k[6] && k[6] === x[1]; }) : []; };
         var plain = list.filter(function (x) { return !x[5]; });
@@ -633,7 +633,7 @@
         });
         var kidsText = function (x) {
           var kids = kidsOf(x);
-          return kids.length ? '(' + partsText(kids) + ')' : '';
+          return kids.length ? '(' + partsText(kids, null, dt(x) || upDate) + ')' : '';
         };
         return parts.map(function (p) {
           if (p.written) {
@@ -658,7 +658,9 @@
             if (mixedChoice(p)) return p.map(function (x) { return x[1] + kidsText(x); }).join('或') + choiceWord(p.length) + (w(p[0]) ? '，各' + w(p[0]) : '') + dt(p[0]);
             return p.map(function (x) { return x[1] + kidsText(x); }).join('或') + '(任選一)' + w(p[0]) + dt(p[0]);
           }
-          return p[1] + w(p) + dt(p) + kidsText(p);
+          // D422:日期放在子項後面(「面試 ×1(研究發展潛力 50%、…)(2/1)」),子項日期和上一層相同時不重複
+          var pd = dt(p);
+          return p[1] + w(p) + kidsText(p) + (pd && pd === upDate ? '' : pd);
         }).join('、');
       };
       return stages.map(function (list) {
@@ -1196,6 +1198,26 @@
     function opt(v, t, cur) {
       return '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>';
     }
+    // 使用數據(D421):事件送進 window.dataLayer,由網站的 Google Tag Manager 轉送 GA4;沒裝 GTM 時沒有作用。
+    // 事件名稱都以 tb_ 開頭(tb_search、tb_favorite…),參數見 docs/PUBLISHING.md「六、使用數據」
+    function track(name, p) {
+      try {
+        var o = { event: 'tb_' + name, tb_channel: st.channel || '', tb_mode: STAFF ? 'staff' : 'student' };
+        Object.keys(p || {}).forEach(function (k) { o['tb_' + k] = p[k]; });
+        (window.dataLayer = window.dataLayer || []).push(o);
+      } catch (e) { /* 數據不影響功能 */ }
+    }
+    // 搜尋:停止輸入 1.5 秒後記一次(同樣的字不重複記)
+    function trackSearch() {
+      clearTimeout(ui.qTimer);
+      ui.qTimer = setTimeout(function () {
+        var q = st.q.trim();
+        if (q.length < 2 || q === ui.lastQ) return;
+        ui.lastQ = q;
+        track('search', { query: q.slice(0, 100), results: rowCount() });
+      }, 1500);
+    }
+    function rowCount() { try { return E.compute().depts.length; } catch (e) { return -1; } }
     function toast(t) {
       var old = app.querySelector('.b-toast');
       if (old) old.remove();
@@ -1417,7 +1439,14 @@
       var ev = ui.calEvents;
       if (!ev) { box.innerHTML = ''; return; }
       box.innerHTML = '<div class="f-cmp f-cal" role="dialog" aria-modal="true" aria-labelledby="tb-calTitle"><div class="f-cmp-box">' +
-        '<div class="f-cmp-head"><div><h2 id="tb-calTitle">加入行事曆</h2><p>收藏的系組有 ' + ev.length + ' 個還沒到的日期。用 Google 日曆請按各日期的按鈕；iPhone、Outlook 可一次下載全部。</p></div>' +
+        '<div class="f-cmp-head"><div><h2 id="tb-calTitle">加入行事曆</h2><p>收藏的系組有 ' + ev.length + ' 個還沒到的日期。<b>Google 日曆</b>：按各日期右邊的按鈕，一次加一個；<b>iPhone、Outlook</b>：按「全部下載」一次加入全部。</p>' +
+        '<details class="f-cal-help"><summary>「全部下載」的檔案怎麼用？</summary><ul>' +
+          '<li><b>iPhone</b>：下載後點開檔案（或到「檔案」App 的「下載項目」），按「加入全部」。</li>' +
+          '<li><b>Android</b>：從通知列或「檔案」點開下載的檔案，選 Google 日曆開啟，再按「匯入」。</li>' +
+          '<li><b>電腦 Outlook、Mac 行事曆</b>：雙擊下載的檔案。</li>' +
+          '<li><b>電腦 Google 日曆</b>：日曆網頁右上角齒輪「設定」→ 左邊「匯入和匯出」→ 選擇檔案 →「匯入」。</li>' +
+          '</ul><p>檔案只會加入一次：之後收藏有變動，或學校改了日期，要重新下載；同一個檔案匯入兩次可能出現重複的日期。</p></details>' +
+        '</div>' +
         '<div class="f-cmp-acts"><button type="button" class="f-cmp-only" id="tb-calIcs">全部下載</button><button type="button" class="f-cmp-close" id="tb-calClose">關閉</button></div></div>' +
         '<div class="f-cmp-scroll"><ul class="f-cal-list">' + ev.map(function (e) {
           return '<li><span class="f-cal-date">' + esc(E.fmt(e.date)) + '</span><span class="f-cal-what"><b>' + esc(e.kind) + '</b>' + esc(e.name) + '</span>' +
@@ -2046,6 +2075,7 @@
           ui.wantCh = null;
           el('tb-list').classList.remove('is-loading');
           full();
+          track('channel');
         }).catch(function (err) {
           console.error(err);
           if (seq !== ui.chSeq) return;
@@ -2078,7 +2108,13 @@
       if (ui.cmpOpen && e.target.classList && e.target.classList.contains('f-cmp')) { ui.cmpOpen = false; return renderTray(); }
 
       // 點擊連結本身時不觸發卡片/表格列展開
-      if (e.target.closest && e.target.closest('a')) return;
+      var link = e.target.closest && e.target.closest('a');
+      if (link) {
+        if (link.classList.contains('b-consult')) track('consult');
+        else if (link.classList.contains('f-cal-g')) track('calendar', { type: 'google' });
+        else if (/簡章|招生頁面/.test(link.textContent)) track(/招生頁面/.test(link.textContent) ? 'school_page' : 'brochure', { label: (link.getAttribute('aria-label') || link.textContent).replace(/^下載 |(（|\().*$/g, '').trim() });
+        return;
+      }
 
       var t = e.target.closest('button, [data-colsort], [data-open], [data-xlrow]');
       if (!t) return;
@@ -2143,7 +2179,9 @@
         return refresh(true);
       }
       if (d.fav) {
-        if (E.toggleFav(d.fav.split(',')) === null) return toast('最多收藏 ' + E.favMax() + ' 筆，請先取消不需要的收藏');
+        var favOn = E.toggleFav(d.fav.split(','));
+        if (favOn === null) return toast('最多收藏 ' + E.favMax() + ' 筆，請先取消不需要的收藏');
+        track('favorite', { action: favOn ? 'add' : 'remove', label: (t.getAttribute('aria-label') || '').replace(/^(取消)?收藏 /, '') });
         return refresh(true);
       }
       if (d.copy) {
@@ -2177,13 +2215,14 @@
       if (d.share) {
         if (!E.favTotal()) return toast('先按系組旁的 ☆ 收藏，再分享');
         if (d.share === 'ics') return saveCalendar();
+        track('share', { type: d.share });
         var done = E.shareFav(d.share);
         if (done && done.then && d.share === 'copy') done.then(function (ok) { toast(ok ? '已複製收藏連結' : '瀏覽器不允許複製'); });
         return;
       }
       if (t.id === 'tb-calClose') return closeCal();
-      if (t.id === 'tb-calIcs') return downloadIcs();
-      if (t.id === 'tb-cmpOpen') { ui.cmpOpen = true; renderTray(); var c0 = el('tb-cmpClose'); if (c0) c0.focus(); return; }
+      if (t.id === 'tb-calIcs') { track('calendar', { type: 'ics' }); return downloadIcs(); }
+      if (t.id === 'tb-cmpOpen') { track('compare', { count: ui.pickOrder.length }); ui.cmpOpen = true; renderTray(); var c0 = el('tb-cmpClose'); if (c0) c0.focus(); return; }
       if (t.id === 'tb-cmpClose') { ui.cmpOpen = false; return renderTray(); }
       if (t.id === 'tb-cmpPdf') { var pds = ui.pickOrder.map(function (k) { return ui.pick[k]; }).filter(Boolean); E.comparePdf(pds, cmpRows(pds, ui.cmpOnly)); return; }
       if (t.id === 'tb-cmpOnly') { ui.cmpOnly = !ui.cmpOnly; t.setAttribute('aria-pressed', ui.cmpOnly); var tb0 = el('tb-cmp').querySelector('table'); if (tb0) tb0.classList.toggle('is-diffonly', ui.cmpOnly); return; }
@@ -2209,7 +2248,7 @@
 
     app.addEventListener('input', function (e) {
       var t = e.target;
-      if (t.id === 'tb-q') { st.q = t.value; return later(); }
+      if (t.id === 'tb-q') { st.q = t.value; trackSearch(); return later(); }
       if (t.dataset.text) {
         var tr = t.value.trim() ? E.fieldRule(t.dataset.text) || E.addRule(t.dataset.text) : E.fieldRule(t.dataset.text);
         if (tr) { tr.v = t.value; if (!t.value.trim()) E.removeRule(tr.id); }

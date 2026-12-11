@@ -1542,6 +1542,11 @@
 #admission-brochures-app .f-cal-what b { margin-right: 6px; color: var(--ink); }
 #admission-brochures-app .f-cal-g { flex-shrink: 0; padding: 5px 12px; border: 1px solid var(--primary); border-radius: 8px; color: var(--primary); font-weight: 700; text-decoration: none; white-space: nowrap; }
 #admission-brochures-app .f-cal-g:hover { background: var(--primary); color: #fff; }
+#admission-brochures-app .f-cal-help { margin: 8px 0 0; font-size: calc(13px + var(--site-font-bump, 0px)); color: var(--ink-2); }
+#admission-brochures-app .f-cal-help summary { cursor: pointer; color: var(--primary); font-weight: 700; }
+#admission-brochures-app .f-cal-help ul { margin: 6px 0 4px; padding-left: 18px; }
+#admission-brochures-app .f-cal-help li { margin: 3px 0; line-height: 1.5; }
+#admission-brochures-app .f-cal-help p { margin: 4px 0 0; }
 @media (max-width: 560px) {
   #admission-brochures-app .f-cal-list li { flex-wrap: wrap; gap: 4px 10px; }
   #admission-brochures-app .f-cal-what { flex-basis: 100%; order: 3; }
