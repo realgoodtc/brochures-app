@@ -64,9 +64,9 @@
       return c.length ? c : ['筆試'];
     }
 
-    // 學校條件(使用者 2026-12-11):選項顯示簡稱、常查的學校排前面;沒列在表上的去掉「國立」與財團法人字樣
-    var SCHOOL_SHORT = '國立臺灣大學:臺大,國立清華大學:清大,國立陽明交通大學:陽明交大,國立成功大學:成大,國立政治大學:政大,國立臺灣師範大學:臺師大,國立中央大學:中央,國立中興大學:中興,國立中山大學:中山,國立中正大學:中正,國立臺北大學:北大,國立臺灣科技大學:臺科大,國立臺北科技大學:北科大,國立彰化師範大學:彰師大,國立高雄師範大學:高師大,國立臺灣海洋大學:海大,國立東華大學:東華,國立暨南國際大學:暨大,國立嘉義大學:嘉大,國立高雄大學:高大,國立高雄科技大學:高科大,國立雲林科技大學:雲科大,國立臺北教育大學:北教大,臺北市立大學:北市大,輔仁大學:輔大,東吳大學:東吳,淡江大學:淡江,中原大學:中原,逢甲大學:逢甲,東海大學:東海,中國文化大學:文化,元智大學:元智,長庚大學:長庚,臺北醫學大學:北醫,高雄醫學大學:高醫,中國醫藥大學:中國醫,銘傳大學:銘傳,世新大學:世新,靜宜大學:靜宜,義守大學:義守,實踐大學:實踐'.split(',').reduce(function (o, x, i) { x = x.split(':'); o[x[0]] = { s: x[1], i: i }; return o; }, {});
-    function schoolShort(name) { var h = SCHOOL_SHORT[name]; return h ? h.s : String(name || '').replace(/^.*財團法人/, '').replace(/^國立/, ''); }
+    // 學校條件(使用者 2026-12-11):選項顯示簡稱、常查的學校排前面(前 41 所,其後只是簡稱);沒列在表上的去掉「國立」與財團法人字樣、「科技大學」縮成「科大」
+    var SCHOOL_SHORT = '國立臺灣大學:臺大,國立清華大學:清大,國立陽明交通大學:陽明交大,國立成功大學:成大,國立政治大學:政大,國立臺灣師範大學:臺師大,國立中央大學:中央,國立中興大學:中興,國立中山大學:中山,國立中正大學:中正,國立臺北大學:北大,國立臺灣科技大學:臺科大,國立臺北科技大學:北科大,國立彰化師範大學:彰師大,國立高雄師範大學:高師大,國立臺灣海洋大學:海大,國立東華大學:東華,國立暨南國際大學:暨大,國立嘉義大學:嘉大,國立高雄大學:高大,國立高雄科技大學:高科大,國立雲林科技大學:雲科大,國立臺北教育大學:北教大,臺北市立大學:北市大,輔仁大學:輔大,東吳大學:東吳,淡江大學:淡江,中原大學:中原,逢甲大學:逢甲,東海大學:東海,中國文化大學:文化,元智大學:元智,長庚大學:長庚,臺北醫學大學:北醫,高雄醫學大學:高醫,中國醫藥大學:中國醫,銘傳大學:銘傳,世新大學:世新,靜宜大學:靜宜,義守大學:義守,實踐大學:實踐,國立臺北商業大學:北商大,國立高雄餐旅大學:高餐大,國立臺中教育大學:中教大,國立臺灣體育運動大學:臺體大,國立臺灣藝術大學:臺藝大,國立臺南藝術大學:南藝大,國立臺北護理健康大學:北護大,國立臺北藝術大學:北藝大,國立體育大學:體大,國立臺南大學:南大,國立臺東大學:東大,國立聯合大學:聯大,國立宜蘭大學:宜大,國立金門大學:金大,國立屏東大學:屏大,中山醫學大學:中山醫,文藻外語大學:文藻,嘉南藥理大學:嘉藥,元培醫事科技大學:元培,德明財經科技大學:德明,中華醫事科技大學:華醫,馬偕醫學大學:馬偕醫,臺北城市科技大學:北城科大,台北海洋科技大學:北海科大,台南應用科技大學:南應大,宏國德霖科技大學:德霖科大,崇右影藝科技大學:崇右,中信金融管理學院:中信金融,德育護理健康學院:德育護理'.split(',').reduce(function (o, x, i) { x = x.split(':'); o[x[0]] = { s: x[1], i: i < 41 ? i : -1 }; return o; }, {});
+    function schoolShort(name) { var h = SCHOOL_SHORT[name]; return h ? h.s : String(name || '').replace(/^.*財團法人/, '').replace(/^國立/, '').replace(/科技大學$/, '科大'); }
     var MULTI_OPS = [['any', '是其中之一'], ['not', '不是']];
     var MULTI_ALL_OPS = [['any', '符合其中之一'], ['all', '同時符合'], ['not', '排除']];
     var FIELDS = {
@@ -564,7 +564,7 @@
       var f = FIELDS[field], have = {};
       rows.forEach(function (r) { f.get(r).forEach(function (v) { have[v] = (have[v] || 0) + 1; }); });
       if (f.options) return f.options.filter(function (o) { return have[o]; });
-      if (field === 'school') return Object.keys(have).sort(function (a, b) { var x = SCHOOL_SHORT[a], y = SCHOOL_SHORT[b]; if (x || y) return x && y ? x.i - y.i : x ? -1 : 1; return (/^國立/.test(b) - /^國立/.test(a)) || have[b] - have[a]; });
+      if (field === 'school') return Object.keys(have).sort(function (a, b) { var x = SCHOOL_SHORT[a], y = SCHOOL_SHORT[b]; x = x && x.i >= 0 && x; y = y && y.i >= 0 && y; if (x || y) return x && y ? x.i - y.i : x ? -1 : 1; return (/^國立/.test(b) - /^國立/.test(a)) || have[b] - have[a]; });
       return Object.keys(have).sort(function (a, b) { return have[b] - have[a]; });
     }
 
@@ -1517,6 +1517,7 @@
     function renderUpdated() {
       var u = el('tb-updated'), t = new Date(E.generatedAt() || '');
       if (!u) return;
+      u.hidden = true; return; // 使用者 2026-12-11:不顯示更新日期
       if (isNaN(t)) { u.textContent = ''; return; }
       var p = function (n) { return ('0' + n).slice(-2); };
       u.textContent = '資料更新：' + t.getFullYear() + '/' + p(t.getMonth() + 1) + '/' + p(t.getDate());
