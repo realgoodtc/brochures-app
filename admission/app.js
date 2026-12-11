@@ -1300,7 +1300,27 @@
       }).join('');
     }
 
-    function facetKeys() { return E.defaultShownFields().filter(function (k) { return k !== 'status'; }); }
+    // 公私立、地區、學校體系收在「選擇學校」下拉裡面(使用者 2026-12-11)
+    var SCHOOL_SUBS = [['ownership', '公私立'], ['region', '地區'], ['kind', '大學/科大']];
+    function isSub(k) { return SCHOOL_SUBS.some(function (x) { return x[0] === k; }); }
+    function facetKeys() {
+      var keys = E.defaultShownFields().filter(function (k) { return k !== 'status' && !isSub(k); });
+      if (keys.indexOf('school') < 0) keys.splice(0, 0, 'school');
+      return keys;
+    }
+    function schoolSubs() { return SCHOOL_SUBS.filter(function (x) { return E.optionsFor(x[0]).length >= 2; }); }
+    function schoolSubsHtml() {
+      var subs = schoolSubs();
+      if (!subs.length) return '';
+      return '<div class="b-subs">' + subs.map(function (x) {
+        return '<button type="button" data-sub="' + x[0] + '" aria-expanded="' + (ui.subOpen === x[0]) + '">' + x[1] + '<b data-subn="' + x[0] + '"></b></button>';
+      }).join('') + '</div>' + subs.map(function (x) {
+        var r = E.fieldRule(x[0]), v = r ? r.v : [];
+        return '<div class="h-opts is-sub" data-subbody="' + x[0] + '"' + (ui.subOpen === x[0] ? '' : ' hidden') + '>' + E.optionsFor(x[0]).map(function (o) {
+          return '<label class="b-check"><input type="checkbox" data-field="' + x[0] + '" data-val="' + esc(o) + '"' + (v.indexOf(o) >= 0 ? ' checked' : '') + '><span>' + esc(o) + '</span></label>';
+        }).join('') + '</div>';
+      }).join('');
+    }
 
     function modeHtml(key, rule) {
       var ops = E.FIELDS[key].ops.filter(function (o) { return o[0] !== 'not' && o[0] !== 'hasNot'; });
@@ -1315,7 +1335,7 @@
       var f = E.FIELDS[key], rule = E.fieldRule(key), v = rule ? rule.v : E.emptyValue(key);
       if (f.type === 'multi') {
         var opts = E.optionsFor(key), show = f.show || String;
-        return (key === 'school' ? '<div class="b-input b-optq"><input type="search" data-optq aria-label="找學校" placeholder="打字找學校，例如：成大、中"></div>' : '') +
+        return (key === 'school' ? schoolSubsHtml() + '<div class="b-input b-optq"><input type="search" data-optq aria-label="找學校" placeholder="打字找學校，例如：成大、中"></div>' : '') +
           '<div class="h-opts' + (key === 'school' ? ' is-school' : '') + '">' + opts.map(function (o) {
           return '<label class="b-check" data-opt="' + esc(o) + '"' + (show(o) !== o ? ' title="' + esc(o) + '"' : '') + '><input type="checkbox" data-val="' + esc(o) + '"' + (v.indexOf(o) >= 0 ? ' checked' : '') + '><span>' + esc(show(o)) + '</span><em data-count></em></label>';
         }).join('') + '</div>' + modeHtml(key, rule);
@@ -1336,7 +1356,7 @@
       var q = input.value.trim().replace(/臺/g, '台');
       input.closest('[data-facet]').querySelectorAll('[data-opt]').forEach(function (l) {
         var hay = (l.dataset.opt + '|' + l.textContent).replace(/臺/g, '台');
-        l.hidden = !!q && hay.indexOf(q) < 0;
+        l.hidden = (!!q && hay.indexOf(q) < 0) || (l.dataset.zero === '1' && !l.querySelector('input').checked);
       });
     }
 
@@ -1352,12 +1372,12 @@
         '<button type="button" data-logic="all" aria-pressed="' + (st.logic === 'all') + '">同時符合全部</button>' +
         '<button type="button" data-logic="any" aria-pressed="' + (st.logic === 'any') + '">符合任一</button>';
       var keys = facetKeys();
-      st.rules.forEach(function (r) { if (r.field !== 'status' && keys.indexOf(r.field) < 0) keys.push(r.field); });
+      st.rules.forEach(function (r) { if (r.field !== 'status' && !isSub(r.field) && keys.indexOf(r.field) < 0) keys.push(r.field); });
       el('tb-facets').innerHTML = keys.map(function (k) {
         var open = ui.openFacet === k;
         return '<section class="b-facet" data-facet="' + k + '">' +
           '<button type="button" class="b-facet-head" data-fold="' + k + '" aria-expanded="' + open + '">' +
-            '<span>' + esc(E.FIELDS[k].label) + '<span class="b-facet-badge" data-badge hidden></span></span><i aria-hidden="true">›</i>' +
+            '<span>' + esc(k === 'school' ? '選擇學校' : E.FIELDS[k].label) + '<span class="b-facet-badge" data-badge hidden></span></span><i aria-hidden="true">›</i>' +
           '</button>' +
           '<div class="b-facet-body"' + (open ? '' : ' hidden') + '>' + facetBody(k) + '</div>' +
         '</section>';
@@ -1371,6 +1391,11 @@
         var key = box.dataset.facet, f = E.FIELDS[key], rule = E.fieldRule(key);
         var badge = box.querySelector('[data-badge]');
         var n = rule && E.hasValue(rule) ? (f.type === 'multi' ? rule.v.length : 1) : 0;
+        if (key === 'school') SCHOOL_SUBS.forEach(function (x) {
+          var sr = E.fieldRule(x[0]), sn = sr && E.hasValue(sr) ? sr.v.length : 0, b = box.querySelector('[data-subn="' + x[0] + '"]');
+          n += sn;
+          if (b) b.textContent = sn ? ' ' + sn : '';
+        });
         badge.hidden = !n;
         badge.textContent = n;
         box.classList.toggle('has-val', n > 0);
@@ -1387,7 +1412,10 @@
           l.querySelector('[data-count]').textContent = STAFF ? num(c) : '';
           if (STAFF) l.title = num(c) + ' 個系組';
           l.classList.toggle('is-empty', !c);
+          l.dataset.zero = c ? '' : '1';
         });
+        var oq = box.querySelector('[data-optq]');
+        if (oq) filterOpts(oq);
       });
     }
 
@@ -2148,6 +2176,12 @@
         return;
       }
       if (d.fold) { ui.openFacet = ui.openFacet === d.fold ? null : d.fold; return syncDropdowns(); }
+      if (d.sub) {
+        ui.subOpen = ui.subOpen === d.sub ? null : d.sub;
+        facet.querySelectorAll('[data-sub]').forEach(function (b) { b.setAttribute('aria-expanded', b.dataset.sub === ui.subOpen); });
+        facet.querySelectorAll('[data-subbody]').forEach(function (b) { b.hidden = b.dataset.subbody !== ui.subOpen; });
+        return;
+      }
       if (d.setop) {
         var rule0 = E.fieldRule(key);
         rule0.op = d.setop;
@@ -2258,7 +2292,7 @@
     app.addEventListener('change', function (e) {
       var t = e.target, facet = t.closest('[data-facet]');
       if (t.dataset.val !== undefined) {
-        E.toggleValue(facet.dataset.facet, t.dataset.val);
+        E.toggleValue(t.dataset.field || facet.dataset.facet, t.dataset.val);
         return refresh();
       }
       if (t.id === 'tb-sort') { st.sort = t.value; return refresh(); }
