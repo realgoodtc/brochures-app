@@ -1835,13 +1835,13 @@ html.i-noscroll { overflow: hidden; }
     border-top: 1px solid var(--line);
     background: var(--surface);
   }
-  /* 篩選條件按鈕用主色底(使用者 2026-12-11:原本顏色太不明顯) */
+  /* 篩選條件按鈕用藍底(使用者 2026-12-11:白底太不明顯、綠色和內容太接近) */
   #admission-brochures-app .i-bottombar button {
     flex: 1;
     height: 42px;
-    border: 1px solid var(--primary);
+    border: 1px solid #1f5fa8;
     border-radius: 9px;
-    background: var(--primary);
+    background: #1f5fa8;
     color: #fff;
     font-weight: 700;
   }
