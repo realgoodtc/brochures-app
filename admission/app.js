@@ -1469,13 +1469,16 @@
       el('tb-bar').innerHTML = '<label class="g-sort">排序 <select id="tb-sort">' +
         E.SORTS.map(function (s) { return opt(s[0], s[1], st.sort); }).join('') + '</select></label>';
       el('tb-viewSeg').innerHTML =
-        '<button type="button" data-view="school" aria-pressed="' + !isDept + '">依學校</button>' +
-        '<button type="button" data-view="dept" aria-pressed="' + isDept + '">依校系</button>';
+        '<button type="button" data-view="school" aria-pressed="' + !isDept + '">字卡版</button>' +
+        '<button type="button" data-view="dept" aria-pressed="' + isDept + '">表格版</button>' +
+        // 手機只留一顆:顯示目前版面,按一下切到另一個(使用者 2026-12-12)
+        '<button type="button" class="h-viewtoggle" data-view="' + (isDept ? 'school' : 'dept') + '" aria-label="切換成' + (isDept ? '字卡版' : '表格版') + '">' + (isDept ? '表格版' : '字卡版') + ' ⇄</button>';
       el('tb-favOnly').setAttribute('aria-pressed', st.favOnly);
       el('tb-favN').textContent = E.favCount();
       var activeN = E.activeRules().length;
       el('tb-openSide2').textContent = '篩選條件' + (activeN ? ' (' + activeN + ')' : '');
-      el('tb-closeSide').textContent = '查看 ' + num(res.depts.length) + ' 個系組';
+      // 統計數字包在 .tb-n,手機學生頁不顯示(使用者 2026-12-12)
+      el('tb-closeSide').innerHTML = '查看<span class="tb-n"> ' + num(res.depts.length) + ' 個</span>系組';
     }
 
     // 收藏加入行事曆：下載 .ics,手機點開就能匯入行事曆
@@ -1669,7 +1672,7 @@
 
     function moreBtn(key, open, left, what) {
       return '<button type="button" class="m-more-btn" data-all="' + esc(key) + '" aria-expanded="' + open + '">' +
-        (open ? '收合' + esc(what) + '系組 ▴' : '展開其餘 ' + left + ' 個' + esc(what) + '系組 ▾') + '</button>';
+        (open ? '收合' + esc(what) + '系組 ▴' : '展開其餘<span class="tb-n"> ' + left + ' 個</span>' + esc(what) + '系組 ▾') + '</button>';
     }
 
     function schoolBodyHtml(f) {
@@ -1683,14 +1686,14 @@
         var all = !!ui.showAll[f.g.key], ds = f.depts;
         var shown = all ? ds : ds.slice(0, ROWS_COLLAPSED);
         var singleGrade = order[0];
-        return (singleGrade ? '<div class="m-grade-bar"><div class="m-grade-title">' + esc(singleGrade) + ' <span class="m-grade-count">共 ' + ds.length + ' 個系組</span></div></div>' : '') +
+        return (singleGrade ? '<div class="m-grade-bar"><div class="m-grade-title">' + esc(singleGrade) + ' <span class="m-grade-count tb-n">共 ' + ds.length + ' 個系組</span></div></div>' : '') +
           '<div class="m-grid">' + shown.map(tileHtml).join('') + '</div>' +
           (ds.length > ROWS_COLLAPSED ? moreBtn(f.g.key, all, ds.length - ROWS_COLLAPSED, '') : '');
       }
       return order.map(function (k) {
         var key = f.g.key + '|' + k, open = !!ui.showAll[key], ds = by[k], name = k || '不分年級';
         var shown = open ? ds : ds.slice(0, ROWS_PER_GRADE);
-        return '<div class="m-grade-bar"><div class="m-grade-title">' + esc(name) + ' <span class="m-grade-count">共 ' + ds.length + ' 個系組</span></div></div>' +
+        return '<div class="m-grade-bar"><div class="m-grade-title">' + esc(name) + ' <span class="m-grade-count tb-n">共 ' + ds.length + ' 個系組</span></div></div>' +
           '<div class="m-grid">' + shown.map(tileHtml).join('') + '</div>' +
           (ds.length > ROWS_PER_GRADE ? moreBtn(key, open, ds.length - ROWS_PER_GRADE, name) : '');
       }).join('');
@@ -2074,7 +2077,7 @@
       var pages = Math.max(1, Math.ceil(total / size));
       if (ui.page > pages) ui.page = pages;
       if (!res.depts.length) {
-        list.innerHTML = favNoteHtml() + '<div class="b-empty"><h3>沒有符合的系組</h3><p>' + (STAFF ? '數字是 0 的選項不會有結果。' : '') + '試著取消一個條件，或改成「符合任一」。</p><a href="' + esc(E.CONSULT_URL) + '" target="_blank" rel="noopener noreferrer">找不到想報考的校系？由顧問為您查詢</a></div>';
+        list.innerHTML = favNoteHtml() + '<div class="b-empty"><h3>沒有符合的系組</h3><p>' + (STAFF ? '數字是 0 的選項不會有結果。' : '') + '試著取消一個條件或換個關鍵字。</p><a href="' + esc(E.CONSULT_URL) + '" target="_blank" rel="noopener noreferrer">找不到想報考的校系？由顧問為您查詢</a></div>';
         el('tb-pager').innerHTML = '';
         return;
       }
