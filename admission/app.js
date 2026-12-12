@@ -176,6 +176,8 @@
     function isMainIdentity(r) { return r.identity === (channelDef(r.channel).mainIdentity || '一般生'); }
 
     function derive(r) {
+      // D429:摘要檔的列沒有考試項目、備註等細節,改用發布時算好的 xp(src/core/sitesummary.js,算法和這裡相同)
+      var p = r.xp && !r.exams ? r.xp : null;
       var top = (r.exams || []).filter(function (x) { return !x[6]; });
       var all = r.exams || [];
       var sum = function (re) {
@@ -195,6 +197,7 @@
         cats.forEach(function (m) { if (modes.indexOf(m) < 0) modes.push(m); });
       });
       modes = ['筆試', '書審', '面試', '術科'].filter(function (m) { return modes.indexOf(m) >= 0; });
+      if (p) modes = (p.m || []).slice();
       var st0 = status(r.start, r.end);
       var stat = st0.key === 'open' ? ['報名中'] : st0.key === 'urgent' ? ['報名中', '3 天內截止'] : st0.key === 'soon' ? ['尚未開始'] : st0.key === 'closed' ? ['已截止'] : ['日期未定'];
       var aliases = [];
@@ -202,7 +205,7 @@
       if (modes.indexOf('面試') >= 0) aliases.push('面試', '口試');
       if (modes.indexOf('筆試') >= 0) aliases.push('筆試');
       if (modes.indexOf('術科') >= 0) aliases.push('術科');
-      var names = all.length ? all.map(function (x) { return x[1]; }).join(' ') : (r.stage1 || '') + ' ' + (r.stage2 || '');
+      var names = p ? (p.e ? p.n : (p.t || ' ')) : all.length ? all.map(function (x) { return x[1]; }).join(' ') : (r.stage1 || '') + ' ' + (r.stage2 || '');
       var rm = String(r.remarks || '');
       var time = [];
       if (/夜|晚/.test(r.time)) time.push('平日夜間');
@@ -211,14 +214,14 @@
       r.x = {
         modes: modes, status: stat, statusKey: st0.key,
         identity: r.channel === '特殊選才' ? (r.identity === '一般生' ? '一般生' : '其他身分') : r.identity,
-        tags: REMARK_TAGS.filter(function (t) { return t.re.test(rm) && !(t.not && t.not.test(rm)); }).map(function (t) { return t.t; }),
-        items: all.map(function (x) { return x[1]; }).join(' ') + ' ' + (r.stage1 || '') + ' ' + (r.stage2 || ''),
-        book: sum(isDocs), oral: sum(isOral), time: time, examSearch: norm(names + ' ' + aliases.join(' '))
+        tags: p ? p.tg || [] : REMARK_TAGS.filter(function (t) { return t.re.test(rm) && !(t.not && t.not.test(rm)); }).map(function (t) { return t.t; }),
+        items: p ? (p.n || '') + ' ' + (p.t || ' ') : all.map(function (x) { return x[1]; }).join(' ') + ' ' + (r.stage1 || '') + ' ' + (r.stage2 || ''),
+        book: p ? (p.b === undefined ? null : p.b) : sum(isDocs), oral: p ? (p.o === undefined ? null : p.o) : sum(isOral), time: time, examSearch: norm(names + ' ' + aliases.join(' '))
       };
       r.search = [r.school, r.department, r.joint, r.jointName].map(norm).join('|'); // 欄位間用 | 隔開,比對不會跨校名與系名(D367)
     }
 
-    function expandFile(file) {
+    function expandFile(file, name) {
       var sf = file.school_fields, rf = file.row_fields;
       var schools = file.schools.map(function (arr) { var s = {}; sf.forEach(function (k, i) { s[k] = arr[i]; }); return s; });
       return file.rows.map(function (arr) {
@@ -228,7 +231,7 @@
         r.school = s.name; r.type = s.type; r.kind = s.kind; r.region = s.region; r.url = s.url; r.page = s.page || '';
         r.joint = s.joint || ''; r.jointName = s.jointName || '';
         r.start = r.start || s.start; r.end = r.end || s.end;
-        r.channel = file.channel; r.year = file.academic_year;
+        r.channel = file.channel; r.year = file.academic_year; r.file = name;
         derive(r);
         return r;
       });
@@ -364,7 +367,7 @@
         var out = [], done = {};
         list.forEach(function (f, i) {
           // 展開過的檔案留著,切回同一管道不用重算
-          var file = picked[i].file, part = expanded[file] || (expanded[file] = expandFile(f));
+          var file = picked[i].file, part = expanded[file] || (expanded[file] = expandFile(f, file));
           if (st.year === 'auto' && i > 0) part = part.filter(function (r) { return !done[r.school + '|' + r.joint]; });
           part.forEach(function (r) { done[r.school + '|' + r.joint] = true; });
           out = out.concat(part);
@@ -374,6 +377,32 @@
         memo = null;
       });
     }
+
+    // D429:分學校載入。摘要檔的列點開時才向 Worker 要那一所的細節(?school=學校索引),合併回列上;完整檔(本機預覽)不用載
+    var DETAIL_FIELDS = ['exams', 'stage1', 'stage2', 'remarks', 'dates', 'elig'], detailWait = {};
+    function needsDetail(r) { return !!(r && r.xp && !r.exams && !r.detailDone); }
+    /** list:列或系組(有 rows);回傳 Promise,細節都到了才 resolve */
+    function loadDetails(list) {
+      var want = {};
+      (list || []).forEach(function (x) { (x && x.rows ? x.rows : [x]).forEach(function (r) { if (needsDetail(r)) want[r.file + '|' + r.s] = r; }); });
+      return Promise.all(Object.keys(want).map(function (k) {
+        if (!detailWait[k]) {
+          var r0 = want[k];
+          detailWait[k] = cachedJson(api.base + r0.file + '?school=' + r0.s).then(function (res) {
+            var f = loaded[r0.file], fields = (f && f.detail_fields) || DETAIL_FIELDS, d = (res && res.d) || {};
+            (expanded[r0.file] || []).forEach(function (r) {
+              if (r.s !== r0.s) return;
+              var v = d[r.id];
+              if (v) fields.forEach(function (key, i) { r[key] = v[i]; });
+              r.detailDone = true;
+            });
+            memo = null;
+          }).catch(function (e) { delete detailWait[k]; throw e; });
+        }
+        return detailWait[k];
+      }));
+    }
+    function hasDetails(list) { var ok = true; (list || []).forEach(function (x) { (x && x.rows ? x.rows : [x]).forEach(function (r) { if (needsDetail(r)) ok = false; }); }); return ok; }
 
     function hasValue(rule) {
       var f = FIELDS[rule.field], v = rule.v;
@@ -716,7 +745,7 @@
       var kids = exams.filter(function (k) { return k[6] === x[1] && k[0] === x[0]; });
       return kids.length ? [].concat.apply([], kids.map(catsOf)) : catsOf(x);
     }
-    function summary(d) { var r = d.rows[0]; return categorySummary(r.exams) || stageText(r); }
+    function summary(d) { var r = d.rows[0]; return r.xp && !r.exams ? r.xp.cs || '' : categorySummary(r.exams) || stageText(r); }
 
     function quotaParts(d) {
       // D391:名額空白 = 簡章寫名額未公告(N / ＊ 尚未有缺額),顯示「名額未公告」
@@ -749,15 +778,25 @@
       if (kidsLine || stage1) out.push([exams ? '考試說明' : '初試', [kidsLine, stage1].filter(Boolean).join('\n')]);
       if (r.stage2 && !(sumFull && !exams)) out.push(['複試', r.stage2]);
       if (dates.length) out.push(['重要日期', dates.map(function (x) { return x[0] + ' ' + fmt(String(x[1])); }).join('\n')]);
-      var rm = d.remarks.filter(function (s) { return !EXAM_QUOTA.test(String(s).trim()); });
+      var rm = remarksOf(d).filter(function (s) { return !EXAM_QUOTA.test(String(s).trim()); });
       if (rm.length) out.push(['備註', rm.join('\n')]);
       if (r.start !== d.g.start || r.end !== d.g.end) out.push(['報名期間', fmt(r.start) + ' – ' + fmt(r.end)]);
       return out;
     }
 
     var EXAM_QUOTA = /^名額含甄試名額 (\d+) 名$/;
+    /** 系組各列的備註(去重複);細節晚到時 d.remarks 是空的,所以每次從列重算 */
+    function remarksOf(d) {
+      var out = [];
+      (d.rows || []).forEach(function (r) {
+        String(r.remarks || '').split('\n').forEach(function (l) { l = l.trim(); if (l && out.indexOf(l) < 0) out.push(l); });
+      });
+      return out;
+    }
     function examQuota(d) {
-      var hit = (d.remarks || []).map(function (s) { return String(s).trim().match(EXAM_QUOTA); }).filter(Boolean)[0];
+      var rs = d.rows || [];
+      if (rs.length && rs[0].xp && rs[0].remarks === undefined) return rs.map(function (r) { return r.xp ? r.xp.q || 0 : 0; }).filter(Boolean)[0] || 0;
+      var hit = remarksOf(d).map(function (s) { return String(s).trim().match(EXAM_QUOTA); }).filter(Boolean)[0];
       return hit ? Number(hit[1]) : 0;
     }
 
@@ -898,7 +937,7 @@
         channelFiles(ch).forEach(function (file) {
           var f = loaded[file];
           if (!f) return;
-          (expanded[file] || (expanded[file] = expandFile(f))).forEach(function (r) {
+          (expanded[file] || (expanded[file] = expandFile(f, file))).forEach(function (r) {
             if (want[r.id] && !seen[r.id]) { seen[r.id] = true; out.push(r); }
           });
         });
@@ -907,7 +946,7 @@
     }
     /** 收藏系組還沒到的日期,依日期排序:[{ date, kind, name, r, alarm, uid, url, gcal }];會先把各管道資料下載完 */
     function favEvents() {
-      return Promise.all(channels.map(prefetch)).then(function () {
+      return Promise.all(channels.map(prefetch)).then(function () { return loadDetails(favRows()); }).then(function () {
         var t = today(), seen = {}, ev = [];
         function add(date, kind, r, alarm) {
           var d = toDate(date);
@@ -1150,7 +1189,7 @@
       optionsFor: optionsFor, availableFields: availableFields, addRule: addRule, removeRule: removeRule, ruleOf: ruleOf, fieldRule: fieldRule,
       applyPreset: applyPreset, presets: presets, clearAll: clearAll, toggleValue: toggleValue, ruleText: ruleText, hasValue: hasValue, emptyValue: emptyValue,
       summary: summary, summaryLine: summaryLine, quotaParts: quotaParts, mainQuota: mainQuota, detail: detail, OP_NAMES: OP_NAMES,
-      opButtons: opButtons, valueEditor: valueEditor, editorClick: editorClick, editorInput: editorInput, pruneEmpty: pruneEmpty, highlight: highlight, aliasHints: aliasHints, brochureUrl: brochureUrl, comparePdf: comparePdf, favCalendar: favCalendar, favEvents: favEvents, examQuota: examQuota,
+      opButtons: opButtons, valueEditor: valueEditor, editorClick: editorClick, editorInput: editorInput, pruneEmpty: pruneEmpty, highlight: highlight, aliasHints: aliasHints, brochureUrl: brochureUrl, comparePdf: comparePdf, favCalendar: favCalendar, favEvents: favEvents, examQuota: examQuota, loadDetails: loadDetails, hasDetails: hasDetails,
       isFav: isFav, toggleFav: toggleFav, favMax: favMax, favCount: favCount, favTotal: favTotal, favElsewhere: favElsewhere, clearMissingFav: clearMissingFav, onFiles: onFiles, shareFav: shareFav, copy: copy,
       schoolShort: schoolShort,
       saveSet: saveSet, removeSaved: removeSaved, savedSets: savedSets, syncHash: syncHash, hash: hash, shownFields: shownFields, defaultShownFields: defaultShownFields, setShownFields: setShownFields,
@@ -1562,7 +1601,7 @@
       if (!raw) return '<div class="exam-inline-list"><span class="exam-item exam-prac"><i class="exam-dot" aria-hidden="true"></i>詳見簡章</span></div>';
       // 結構化考試類別摘要（以 、 或 ／ 分隔）逐項渲染為「彩色小圓點＋粗體文字」
       var r = d.rows[0];
-      var hasStruct = r && r.exams && r.exams.length > 0;
+      var hasStruct = r && (r.exams ? r.exams.length > 0 : !!(r.xp && r.xp.e)); // D429:摘要檔的列看 xp.e
       if (hasStruct) {
         var tokens = raw.split(/[、／]/).map(function (s) { return s.trim(); }).filter(Boolean);
         return '<div class="exam-inline-list">' + tokens.map(function (tok) {
@@ -2010,9 +2049,15 @@
       }
     }
 
+    // D429:細節(考試說明、備註、日期)點開時才向 Worker 要;載完再畫
+    function withDetails(ds, fn) {
+      if (E.hasDetails(ds)) return fn();
+      return E.loadDetails(ds).then(fn, function () { toast('資料載入失敗，請稍後再試'); });
+    }
     function openDeptCard(key) {
       var d = findDept(key);
       if (!d) return;
+      if (!E.hasDetails([d])) return withDetails([d], function () { openDeptCard(key); });
       ui.pinnedMap[key] = d;
       if (isMobileSheet()) {
         ui.sheetKey = key;
@@ -2302,7 +2347,10 @@
       }
       if (t.id === 'tb-calClose') return closeCal();
       if (t.id === 'tb-calIcs') { track('calendar', { type: 'ics' }); return downloadIcs(); }
-      if (t.id === 'tb-cmpOpen') { track('compare', { count: ui.pickOrder.length }); ui.cmpOpen = true; renderTray(); var c0 = el('tb-cmpClose'); if (c0) c0.focus(); return; }
+      if (t.id === 'tb-cmpOpen') {
+        track('compare', { count: ui.pickOrder.length });
+        return withDetails(ui.pickOrder.map(function (k) { return ui.pick[k]; }).filter(Boolean), function () { ui.cmpOpen = true; renderTray(); var c0 = el('tb-cmpClose'); if (c0) c0.focus(); });
+      }
       if (t.id === 'tb-cmpClose') { ui.cmpOpen = false; return renderTray(); }
       if (t.id === 'tb-cmpPdf') { var pds = ui.pickOrder.map(function (k) { return ui.pick[k]; }).filter(Boolean); E.comparePdf(pds, cmpRows(pds, ui.cmpOnly)); return; }
       if (t.id === 'tb-cmpOnly') { ui.cmpOnly = !ui.cmpOnly; t.setAttribute('aria-pressed', ui.cmpOnly); var tb0 = el('tb-cmp').querySelector('table'); if (tb0) tb0.classList.toggle('is-diffonly', ui.cmpOnly); return; }
@@ -2314,7 +2362,11 @@
       if (t.id === 'tb-favOnly') { st.favOnly = !st.favOnly; return refresh(); }
       if (t.id === 'tb-clear' || t.id === 'tb-sideClear') { E.clearAll(); el('tb-q').value = ''; renderFacets(); return refresh(); }
       if (d.open) return openDeptCard(d.open);
-      if (d.xlrow) { ui.xlOpen[d.xlrow] = !ui.xlOpen[d.xlrow]; return refresh(true); }
+      if (d.xlrow) {
+        var xk = d.xlrow, xd = findDept(xk);
+        ui.xlOpen[xk] = !ui.xlOpen[xk];
+        return ui.xlOpen[xk] && xd ? withDetails([xd], function () { refresh(true); }) : refresh(true);
+      }
     });
 
     app.addEventListener('change', function (e) {
