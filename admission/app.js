@@ -66,6 +66,27 @@
 
     // 學校條件(使用者 2026-12-11):選項顯示簡稱、常查的學校排前面(前 41 所,其後只是簡稱);沒列在表上的去掉「國立」與財團法人字樣、「科技大學」縮成「科大」
     var SCHOOL_SHORT = '國立臺灣大學:臺大,國立清華大學:清大,國立陽明交通大學:陽明交大,國立成功大學:成大,國立政治大學:政大,國立臺灣師範大學:臺師大,國立中央大學:中央,國立中興大學:中興,國立中山大學:中山,國立中正大學:中正,國立臺北大學:北大,國立臺灣科技大學:臺科大,國立臺北科技大學:北科大,國立彰化師範大學:彰師大,國立高雄師範大學:高師大,國立臺灣海洋大學:海大,國立東華大學:東華,國立暨南國際大學:暨大,國立嘉義大學:嘉大,國立高雄大學:高大,國立高雄科技大學:高科大,國立雲林科技大學:雲科大,國立臺北教育大學:北教大,臺北市立大學:北市大,輔仁大學:輔大,東吳大學:東吳,淡江大學:淡江,中原大學:中原,逢甲大學:逢甲,東海大學:東海,中國文化大學:文化,元智大學:元智,長庚大學:長庚,臺北醫學大學:北醫,高雄醫學大學:高醫,中國醫藥大學:中國醫,銘傳大學:銘傳,世新大學:世新,靜宜大學:靜宜,義守大學:義守,實踐大學:實踐,國立臺北商業大學:北商大,國立高雄餐旅大學:高餐大,國立臺中教育大學:中教大,國立臺灣體育運動大學:臺體大,國立臺灣藝術大學:臺藝大,國立臺南藝術大學:南藝大,國立臺北護理健康大學:北護大,國立臺北藝術大學:北藝大,國立體育大學:體大,國立臺南大學:南大,國立臺東大學:東大,國立聯合大學:聯大,國立宜蘭大學:宜大,國立金門大學:金大,國立屏東大學:屏大,中山醫學大學:中山醫,文藻外語大學:文藻,嘉南藥理大學:嘉藥,元培醫事科技大學:元培,德明財經科技大學:德明,中華醫事科技大學:華醫,馬偕醫學大學:馬偕醫,臺北城市科技大學:北城科大,台北海洋科技大學:北海科大,台南應用科技大學:南應大,宏國德霖科技大學:德霖科大,崇右影藝科技大學:崇右,中信金融管理學院:中信金融,德育護理健康學院:德育護理,黎明技術學院:黎明技院,南亞技術學院:南亞技院'.split(',').reduce(function (o, x, i) { x = x.split(':'); o[x[0]] = { s: x[1], i: i < 41 ? i : -1 }; return o; }, {});
+    // D439:學校搜尋簡稱。搜尋詞剛好是某校簡稱(台大、清大、北科)時只配到那一所(系名、組別、考科含這個詞的列照舊找得到),不用跳字比對。
+    // 試算表 School_Master 的 short_names 有發布時以它為準(init 讀 manifest.school_alias);這裡是沒發布時的內建表,
+    // = 上面的短名 + 下面的常用叫法(和 src/core/schoolalias.js 的初始資料相同,tests/d439.test.js 檢查)
+    var SCHOOL_ALIAS_EXTRA = '國立陽明交通大學:交大、陽交大,國立臺灣師範大學:師大,國立中央大學:中大,國立中興大學:興大,國立臺灣科技大學:臺科,國立臺北科技大學:北科,' +
+      '國立高雄科技大學:高科,國立雲林科技大學:雲科,中國文化大學:文大,國立虎尾科技大學:虎科大、虎尾科大,國立屏東科技大學:屏科大,國立勤益科技大學:勤益,' +
+      '國立臺中科技大學:中科大,朝陽科技大學:朝陽,明志科技大學:明志,亞洲大學:亞大,大葉大學:大葉,真理大學:真理';
+    function builtinSchoolAlias() {
+      var o = {};
+      Object.keys(SCHOOL_SHORT).forEach(function (k) { o[k] = [SCHOOL_SHORT[k].s]; });
+      SCHOOL_ALIAS_EXTRA.split(',').forEach(function (x) { x = x.split(':'); o[x[0]] = (o[x[0]] || []).concat(x[1].split('、')); });
+      return o;
+    }
+    /** { 正式校名: [簡稱...] } → { 簡稱(搜尋用寫法): [正式校名...] } */
+    function schoolTerms(o) {
+      var out = {};
+      Object.keys(o || {}).forEach(function (full) {
+        [].concat(o[full] || []).forEach(function (s) { var k = norm(s); if (k && (out[k] = out[k] || []).indexOf(full) < 0) out[k].push(full); });
+      });
+      return out;
+    }
+    var SCHOOL_TERMS = null; // 第一次搜尋時才建(norm 在後面定義)
     function schoolShort(name) { var h = SCHOOL_SHORT[name]; return h ? h.s : String(name || '').replace(/^.*財團法人/, '').replace(/^國立/, '').replace(/科技大學$/, '科大'); }
     var MULTI_OPS = [['any', '是其中之一'], ['not', '不是']];
     var MULTI_ALL_OPS = [['any', '符合其中之一'], ['all', '同時符合'], ['not', '排除']];
@@ -218,7 +239,8 @@
         items: p ? (p.n || '') + ' ' + (p.t || ' ') : all.map(function (x) { return x[1]; }).join(' ') + ' ' + (r.stage1 || '') + ' ' + (r.stage2 || ''),
         book: p ? (p.b === undefined ? null : p.b) : sum(isDocs), oral: p ? (p.o === undefined ? null : p.o) : sum(isOral), time: time, examSearch: norm(names + ' ' + aliases.join(' '))
       };
-      r.search = [r.school, r.department, r.joint, r.jointName].map(norm).join('|'); // 欄位間用 | 隔開,比對不會跨校名與系名(D367)
+      r.searchDept = [r.department, r.group].map(norm).join('|'); // D439:搜尋詞是學校簡稱時,只比對系名與組別
+      r.search = [r.school, r.department, r.group, r.joint, r.jointName].map(norm).join('|'); // 欄位間用 | 隔開,比對不會跨校名與系名(D367);組別也比對(甲組(主修自動控制),D431)
     }
 
     function expandFile(file, name) {
@@ -475,10 +497,17 @@
 
     function baseFilter() {
       var ts = terms(), gs = termGroups(), res = st.fuzzy ? ts.map(fuzzyRe) : [];
+      if (!SCHOOL_TERMS) SCHOOL_TERMS = schoolTerms(builtinSchoolAlias());
+      var sch = ts.map(function (t) { return SCHOOL_TERMS[t] || null; });
       return function (r) {
         if (st.favOnly && favorites.indexOf(r.id) < 0) return false;
         if (st.hideClosed && r.x.statusKey === 'closed') return false;
         for (var i = 0; i < ts.length; i++) {
+          if (sch[i]) {
+            // 學校簡稱:那一所學校,或系名、組別、考科含這個詞(「文化」也找得到別校的文化資產系)
+            if (sch[i].indexOf(r.school) >= 0 || gs[i].some(function (t) { return r.searchDept.indexOf(t) >= 0 || r.x.examSearch.indexOf(t) >= 0; })) continue;
+            return false;
+          }
           var hit = gs[i].some(function (t) { return r.search.indexOf(t) >= 0 || r.x.examSearch.indexOf(t) >= 0; });
           if (!hit && !(st.fuzzy && res[i].test(r.search))) return false;
         }
@@ -1166,6 +1195,8 @@
       siteCfg = m.site && typeof m.site === 'object' ? m.site : {};
         // 考科簡稱表:試算表「考科簡稱」發布到 manifest.subject_alias 就整份用它,沒有時用內建表
         if (m.subject_alias && typeof m.subject_alias === 'object') SUBJECT_ALIAS = aliasTable(m.subject_alias);
+        // D439:學校搜尋簡稱表:試算表 School_Master 的 short_names 發布到 manifest.school_alias 就用它
+        if (m.school_alias && typeof m.school_alias === 'object') SCHOOL_TERMS = schoolTerms(m.school_alias);
         channels = m.channels.map(function (c) { return c.channel; });
         var saved0 = current || readHash();
         if (saved0) restore(saved0);
@@ -1191,7 +1222,7 @@
       summary: summary, summaryLine: summaryLine, quotaParts: quotaParts, mainQuota: mainQuota, detail: detail, OP_NAMES: OP_NAMES,
       opButtons: opButtons, valueEditor: valueEditor, editorClick: editorClick, editorInput: editorInput, pruneEmpty: pruneEmpty, highlight: highlight, aliasHints: aliasHints, brochureUrl: brochureUrl, comparePdf: comparePdf, favCalendar: favCalendar, favEvents: favEvents, examQuota: examQuota, loadDetails: loadDetails, hasDetails: hasDetails,
       isFav: isFav, toggleFav: toggleFav, favMax: favMax, favCount: favCount, favTotal: favTotal, favElsewhere: favElsewhere, clearMissingFav: clearMissingFav, onFiles: onFiles, shareFav: shareFav, copy: copy,
-      schoolShort: schoolShort,
+      schoolShort: schoolShort, builtinSchoolAlias: builtinSchoolAlias,
       saveSet: saveSet, removeSaved: removeSaved, savedSets: savedSets, syncHash: syncHash, hash: hash, shownFields: shownFields, defaultShownFields: defaultShownFields, setShownFields: setShownFields,
       channelStats: channelStats, channelYears: function () { return channelYears(st.channel); },
       latestYear: function () { return latestYear; }, generatedAt: function () { return manifest.generated_at; }, activeRules: activeRules, statusOf: status,
