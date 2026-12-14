@@ -743,6 +743,9 @@
   border-bottom-color: var(--muted-border);
 }
 #admission-brochures-app .m-school.is-muted .m-school-name { color: var(--ink-2); }
+/* D442:校名連到學校專頁 */
+#admission-brochures-app .m-school-link { color: inherit; text-decoration: none; }
+#admission-brochures-app .m-school-link:hover, #admission-brochures-app .m-school-link:focus-visible { color: var(--primary-dark); text-decoration: underline; text-underline-offset: 3px; }
 #admission-brochures-app .m-school.is-muted .m-dl { background: var(--muted-ink); }
 #admission-brochures-app .m-school.is-muted .m-dl:hover { background: var(--ink-2); }
 #admission-brochures-app .m-school.is-muted .m-grade-title::before { background: #9AA6A0; }

@@ -16,6 +16,8 @@
   window.TB_SITE_BASE = (root.getAttribute('data-base') || '').replace(/\/?$/, '/');
   window.TB_SITE_TOKEN = root.getAttribute('data-token') || '';
   window.TB_TOKEN_URL = root.getAttribute('data-token-url') || '';
+  // D442:學校專頁(外掛 SEO 頁)的轉址網址;外掛沒給(舊版外掛、本機預覽)時不顯示連結
+  window.TB_SCHOOL_PAGE = root.getAttribute('data-school-page') || '';
 
   /*!
    * 前台共用引擎：讀資料、規則比對、計數、收藏、網址狀態。
@@ -326,6 +328,13 @@
     }
     // 資料存在瀏覽器(Cache Storage,使用者 2026-12-10):manifest 的 data_version 沒變就讀本機,第二次開頁不用重新下載;換版本後清掉舊的
     var CACHE_NAME = 'tb-data', MANIFEST_KEY = 'tb_manifest';
+    /** D442:資料檔網址帶資料版本(?v=),Worker 同一版可以快取一整天,發布新版自動換新;本機測試資料(TB_DATA)不帶 */
+    function dataUrl(base, file, extra) {
+      var q = [], v = window.TB_DATA ? '' : dataVer();
+      if (v) q.push('v=' + encodeURIComponent(v));
+      if (extra) q.push(extra);
+      return base + file + (q.length ? '?' + q.join('&') : '');
+    }
     function dataVer() { return manifest ? String(manifest.data_version || manifest.generated_at || '') : ''; }
     function openCache() {
       try { return !window.TB_DATA && window.caches && window.isSecureContext ? window.caches.open(CACHE_NAME) : null; } catch (e) { return null; }
@@ -370,7 +379,7 @@
     function getFile(base, file) {
       // 存 Promise:預先載入和點選同時要同一個檔時只下載一次;失敗就清掉,下次重試
       if (!files[file]) {
-        files[file] = cachedJson(base + file).then(function (f) {
+        files[file] = cachedJson(dataUrl(base, file)).then(function (f) {
           loaded[file] = f;
           fileListeners.forEach(function (fn) { try { fn(file); } catch (e) { console.error(e); } });
           return f;
@@ -410,7 +419,7 @@
       return Promise.all(Object.keys(want).map(function (k) {
         if (!detailWait[k]) {
           var r0 = want[k];
-          detailWait[k] = cachedJson(api.base + r0.file + '?school=' + r0.s).then(function (res) {
+          detailWait[k] = cachedJson(dataUrl(api.base, r0.file, 'school=' + r0.s)).then(function (res) {
             var f = loaded[r0.file], fields = (f && f.detail_fields) || DETAIL_FIELDS, d = (res && res.d) || {};
             (expanded[r0.file] || []).forEach(function (r) {
               if (r.s !== r0.s) return;
@@ -492,6 +501,11 @@
     /** 有展開的簡稱:[{ term, full: [...] }],搜尋框下方提示用 */
     function aliasHints() {
       return terms().filter(function (t) { return SUBJECT_ALIAS[t]; }).map(function (t) { return { term: t, full: SUBJECT_ALIAS[t] }; });
+    }
+    /** D440:搜尋詞是學校簡稱:[{ term, schools: [正式校名...] }],搜尋框下方提示「台大 只看 國立臺灣大學」 */
+    function schoolHints() {
+      if (!SCHOOL_TERMS) SCHOOL_TERMS = schoolTerms(builtinSchoolAlias());
+      return terms().filter(function (t) { return SCHOOL_TERMS[t]; }).map(function (t) { return { term: t, schools: SCHOOL_TERMS[t] }; });
     }
     function fuzzyRe(term) { return new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').split('').join('[^|]*')); }
 
@@ -1220,7 +1234,7 @@
       optionsFor: optionsFor, availableFields: availableFields, addRule: addRule, removeRule: removeRule, ruleOf: ruleOf, fieldRule: fieldRule,
       applyPreset: applyPreset, presets: presets, clearAll: clearAll, toggleValue: toggleValue, ruleText: ruleText, hasValue: hasValue, emptyValue: emptyValue,
       summary: summary, summaryLine: summaryLine, quotaParts: quotaParts, mainQuota: mainQuota, detail: detail, OP_NAMES: OP_NAMES,
-      opButtons: opButtons, valueEditor: valueEditor, editorClick: editorClick, editorInput: editorInput, pruneEmpty: pruneEmpty, highlight: highlight, aliasHints: aliasHints, brochureUrl: brochureUrl, comparePdf: comparePdf, favCalendar: favCalendar, favEvents: favEvents, examQuota: examQuota, loadDetails: loadDetails, hasDetails: hasDetails,
+      opButtons: opButtons, valueEditor: valueEditor, editorClick: editorClick, editorInput: editorInput, pruneEmpty: pruneEmpty, highlight: highlight, aliasHints: aliasHints, schoolHints: schoolHints, brochureUrl: brochureUrl, comparePdf: comparePdf, favCalendar: favCalendar, favEvents: favEvents, examQuota: examQuota, loadDetails: loadDetails, hasDetails: hasDetails,
       isFav: isFav, toggleFav: toggleFav, favMax: favMax, favCount: favCount, favTotal: favTotal, favElsewhere: favElsewhere, clearMissingFav: clearMissingFav, onFiles: onFiles, shareFav: shareFav, copy: copy,
       schoolShort: schoolShort, builtinSchoolAlias: builtinSchoolAlias,
       saveSet: saveSet, removeSaved: removeSaved, savedSets: savedSets, syncHash: syncHash, hash: hash, shownFields: shownFields, defaultShownFields: defaultShownFields, setShownFields: setShownFields,
@@ -1792,14 +1806,19 @@
       }).join('');
     }
 
+    /** D442:學校專頁網址(外掛 /admission/go/?f=管道檔&n=校名 轉到 /admission/transfer-115/ntu/) */
+    function schoolPageUrl(g) {
+      var f = window.TB_SCHOOL_PAGE && g.rows[0] && g.rows[0].file;
+      return f ? window.TB_SCHOOL_PAGE + (window.TB_SCHOOL_PAGE.indexOf('?') < 0 ? '?' : '&') + 'f=' + encodeURIComponent(String(f).replace(/\.json$/, '')) + '&n=' + encodeURIComponent(g.school) : '';
+    }
     function schoolCardHtml(f) {
-      var g = f.g, url = E.brochureUrl(g), pageUrl = E.brochureUrl({ url: g.page }), hidden = g.rows.length - f.rows.length;
+      var g = f.g, url = E.brochureUrl(g), pageUrl = E.brochureUrl({ url: g.page }), hidden = g.rows.length - f.rows.length, sp = schoolPageUrl(g);
       var dr = dateRangeText(g);
       return '<article class="m-school' + (isMutedSchool(g) ? ' is-muted' : '') + '">' +
         '<header class="m-school-head">' +
           '<div class="m-head-left">' +
             (g.region ? '<span class="m-region">' + esc(g.region) + '</span>' : '') +
-            '<h3 class="m-school-name">' + E.highlight(g.school) + (g.joint ? '<span class="mark-joint" title="' + esc(g.jointName || g.joint) + '">· ' + esc(g.joint) + '</span>' : '') + '</h3>' +
+            '<h3 class="m-school-name">' + (sp ? '<a class="m-school-link" href="' + esc(sp) + '" title="' + esc(g.school) + ' 學校專頁">' + E.highlight(g.school) + '</a>' : E.highlight(g.school)) + (g.joint ? '<span class="mark-joint" title="' + esc(g.jointName || g.joint) + '">· ' + esc(g.joint) + '</span>' : '') + '</h3>' +
             '<span class="status-txt status-' + esc(g.status.key) + '">' + esc(g.status.text) + '</span>' +
           '</div>' +
           '<div class="m-head-right">' +
@@ -2083,7 +2102,18 @@
     // D429:細節(考試說明、備註、日期)點開時才向 Worker 要;載完再畫
     function withDetails(ds, fn) {
       if (E.hasDetails(ds)) return fn();
-      return E.loadDetails(ds).then(fn, function () { toast('資料載入失敗，請稍後再試'); });
+      // D440:超過 0.2 秒還沒載完就顯示「載入中」,載完收掉(網路快時不閃一下)
+      var tip = null, timer = setTimeout(function () {
+        var old = app.querySelector('.b-toast');
+        if (old) old.remove();
+        tip = document.createElement('div');
+        tip.className = 'b-toast is-loading';
+        tip.setAttribute('role', 'status');
+        tip.textContent = '載入中…';
+        app.appendChild(tip);
+      }, 200);
+      var done = function () { clearTimeout(timer); if (tip) tip.remove(); };
+      return E.loadDetails(ds).then(function () { done(); fn(); }, function (e) { done(); toast(/429/.test(e && e.message) ? '查詢太頻繁，請過幾分鐘再試' : '資料載入失敗，請稍後再試'); });
     }
     function openDeptCard(key) {
       var d = findDept(key);
@@ -2174,11 +2204,13 @@
       el('tb-pager').innerHTML = html;
     }
 
-    // 搜尋詞是考科簡稱時,提示也搜尋了哪些完整名稱
+    // 搜尋詞是考科簡稱時,提示也搜尋了哪些完整名稱;是學校簡稱時,提示只看哪一所(D440)
     function renderQHint() {
-      var box = el('tb-qhint'), hs = E.aliasHints();
-      box.hidden = !hs.length;
-      box.innerHTML = hs.length ? '也搜尋：' + hs.map(function (h) { return '<b>' + esc(h.term) + '</b> → ' + h.full.map(esc).join('、'); }).join('；') : '';
+      var box = el('tb-qhint');
+      var parts = E.schoolHints().map(function (h) { return '<b>' + esc(h.term) + '</b> 只看 ' + h.schools.map(esc).join('、'); })
+        .concat(E.aliasHints().map(function (h) { return '<b>' + esc(h.term) + '</b> 也搜尋 ' + h.full.map(esc).join('、'); }));
+      box.hidden = !parts.length;
+      box.innerHTML = parts.join('；');
     }
     function refresh(keepPage) {
       E.touch();
@@ -2249,6 +2281,7 @@
       var link = e.target.closest && e.target.closest('a');
       if (link) {
         if (link.classList.contains('b-consult')) track('consult');
+        else if (link.classList.contains('m-school-link')) track('school_profile', { label: link.textContent.trim() });
         else if (link.classList.contains('f-cal-g')) track('calendar', { type: 'google' });
         else if (/簡章|招生頁面/.test(link.textContent)) track(/招生頁面/.test(link.textContent) ? 'school_page' : 'brochure', { label: (link.getAttribute('aria-label') || link.textContent).replace(/^下載 |(（|\().*$/g, '').trim() });
         return;
