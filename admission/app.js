@@ -1361,9 +1361,9 @@
             '<div class="b-side-foot"><button type="button" id="tb-closeSide"></button></div>' +
           '</div>' +
         '</header>' +
+        '<p class="b-note">提醒：' + esc(E.NOTE) + '</p>' +
         '<main id="tb-list" aria-label="招生系組"></main>' +
         '<nav class="b-pager" id="tb-pager" aria-label="分頁"></nav>' +
-        '<p class="b-note">提醒：' + esc(E.NOTE) + '</p>' +
       '</div>' +
       '<div id="tb-dock"></div>' +
       '<div id="tb-sheet"></div>' +
