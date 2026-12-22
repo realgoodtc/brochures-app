@@ -674,6 +674,9 @@
 #admission-brochures-app .m-dl.m-page { background: var(--surface); color: var(--primary-dark); box-shadow: inset 0 0 0 1px var(--primary); }
 #admission-brochures-app .m-dl.m-page:hover { background: var(--primary-dark); color: #fff; box-shadow: none; }
 #admission-brochures-app .m-school.is-muted .m-dl.m-page { background: var(--surface); color: var(--muted-ink); box-shadow: inset 0 0 0 1px var(--muted-ink); }
+/* D475:簡章備份(學校網址失效時看):小字底線連結,不搶簡章下載 */
+#admission-brochures-app .m-dl.m-bak { margin-left: -6px; padding: 5px 2px; background: none; color: var(--ink-2); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+#admission-brochures-app .m-dl.m-bak:hover { background: none; color: var(--primary-dark); }
 /* 聯招另有簡章時,學校標題下的聯招列(台聯大等):藍色,和學校自己的綠色按鈕區分 */
 #admission-brochures-app .m-joint-bar {
   display: flex;
@@ -1406,9 +1409,9 @@
 #admission-brochures-app .b-pager button:disabled { color: var(--ink-3); cursor: default; opacity: .6; }
 
 #admission-brochures-app .b-note {
-  margin: 0 4px 12px; /* 在控制卡和學校字卡中間,小字淡色不搶眼(使用者 2026-12-23) */
-  color: #64766C;
-  font-size: calc(11px + var(--site-font-bump, 0px));
+  margin: 0 4px 12px; /* 在控制卡和學校字卡中間,9pt、25% 灰(使用者 2026-12-23 指定) */
+  color: #BFBFBF;
+  font-size: 9pt;
 }
 
 /* =========================================================
