@@ -252,7 +252,7 @@
         var r = {};
         rf.forEach(function (k, i) { r[k] = arr[i]; });
         var s = schools[r.s];
-        r.school = s.name; r.type = s.type; r.kind = s.kind; r.region = s.region; r.url = s.url; r.page = s.page || '';
+        r.school = s.name; r.type = s.type; r.kind = s.kind; r.region = s.region; r.url = s.url; r.page = s.page || ''; r.bak = s.bak || '';
         r.joint = s.joint || ''; r.jointName = s.jointName || '';
         r.start = r.start || s.start; r.end = r.end || s.end;
         r.channel = file.channel; r.year = file.academic_year; r.file = name;
@@ -265,7 +265,7 @@
       var map = {}, out = [];
       list.forEach(function (r) {
         var k = r.channel + '|' + r.school;
-        if (!map[k]) { map[k] = { key: k, channel: r.channel, school: r.school, joint: '', jointName: '', type: r.type, kind: r.kind, region: r.region, url: r.url, page: r.page, year: r.year, rows: [] }; out.push(map[k]); }
+        if (!map[k]) { map[k] = { key: k, channel: r.channel, school: r.school, joint: '', jointName: '', type: r.type, kind: r.kind, region: r.region, url: r.url, page: r.page, bak: r.bak, year: r.year, rows: [] }; out.push(map[k]); }
         map[k].rows.push(r);
         r.g = map[k];
       });
@@ -274,7 +274,7 @@
         var basis = own.length ? own : g.rows;
         var cnt = {}, best = null;
         basis.forEach(function (r) { var k = r.start + '-' + r.end; cnt[k] = (cnt[k] || 0) + 1; if (!best || cnt[k] > cnt[best]) best = k; });
-        g.url = basis[0].url; g.page = basis[0].page;
+        g.url = basis[0].url; g.page = basis[0].page; g.bak = basis[0].bak;
         // 聯招另有自己的簡章或招生頁面時,卡片標題下多一列(台聯大等,使用者 2026-12-09 選方案 A)
         g.joints = [];
         if (own.length) {
@@ -282,7 +282,7 @@
           g.rows.forEach(function (r) {
             if (!r.joint) return;
             var j = jm[r.joint];
-            if (!j) { j = jm[r.joint] = { joint: r.joint, jointName: r.jointName, url: r.url, page: r.page, cnt: {} }; g.joints.push(j); }
+            if (!j) { j = jm[r.joint] = { joint: r.joint, jointName: r.jointName, url: r.url, page: r.page, bak: r.bak, cnt: {} }; g.joints.push(j); }
             var dk = r.start + '-' + r.end; j.cnt[dk] = (j.cnt[dk] || 0) + 1;
           });
           g.joints = g.joints.filter(function (j) { return (j.url && j.url !== g.url) || (j.page && j.page !== g.page); });
@@ -540,7 +540,7 @@
       var map = {}, out = [];
       list.forEach(function (r) {
         var k = r.department + '|' + r.grade + '|' + (r.group || '') + '|' + r.joint;
-        if (!map[k]) { map[k] = { key: r.id, dept: r.department, grade: r.grade, group: r.group || '', joint: r.joint, jointName: r.jointName, start: r.start, end: r.end, url: r.url, page: r.page, rows: [], g: r.g }; out.push(map[k]); }
+        if (!map[k]) { map[k] = { key: r.id, dept: r.department, grade: r.grade, group: r.group || '', joint: r.joint, jointName: r.jointName, start: r.start, end: r.end, url: r.url, page: r.page, bak: r.bak, rows: [], g: r.g }; out.push(map[k]); }
         map[k].rows.push(r);
       });
       var GRADE_ORDER = { '': 0, '二年級': 2, '三年級': 3, '四年級': 4 };
@@ -849,9 +849,20 @@
       var pat = ts.map(function (t) { return esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/台/g, '[台臺]'); }).join('|');
       return s.replace(new RegExp('(' + pat + ')', 'gi'), '<mark>$1</mark>');
     }
+    // D475:沒有學校簡章網址時改連公開備份的 PDF
     function brochureUrl(g) {
       var u = String(g.url || '').trim();
-      return u && !/^https?:\/\//i.test(u) ? 'https://' + u : u;
+      return u && !/^https?:\/\//i.test(u) ? 'https://' + u : (u || backupUrl(g));
+    }
+    // D475:公開備份的簡章 PDF(學校網址會換或失效);bak 是雲端檔案 id
+    function backupUrl(g) {
+      var id = String((g && g.bak) || '').trim();
+      return /^[A-Za-z0-9_-]{10,}$/.test(id) ? 'https://drive.google.com/file/d/' + id + '/view' : '';
+    }
+    /** 有學校簡章網址、也有備份時,「備份」連結(只有備份時簡章下載已經連到備份,不重複)。 */
+    function backupLink(g, cls) {
+      var b = String((g && g.url) || '').trim() ? backupUrl(g) : '';
+      return b ? '<a class="' + cls + '" href="' + b + '" target="_blank" rel="noopener noreferrer" title="學校網址失效時可看這份備份(本站保存的同一份簡章)">備份</a>' : '';
     }
 
     // 並排比較另存 PDF:開新視窗放比較表(A4 橫向),自動開啟列印,使用者在列印視窗選「另存為 PDF」(使用者 2026-12-09)
@@ -1234,7 +1245,7 @@
       optionsFor: optionsFor, availableFields: availableFields, addRule: addRule, removeRule: removeRule, ruleOf: ruleOf, fieldRule: fieldRule,
       applyPreset: applyPreset, presets: presets, clearAll: clearAll, toggleValue: toggleValue, ruleText: ruleText, hasValue: hasValue, emptyValue: emptyValue,
       summary: summary, summaryLine: summaryLine, quotaParts: quotaParts, mainQuota: mainQuota, detail: detail, OP_NAMES: OP_NAMES,
-      opButtons: opButtons, valueEditor: valueEditor, editorClick: editorClick, editorInput: editorInput, pruneEmpty: pruneEmpty, highlight: highlight, aliasHints: aliasHints, schoolHints: schoolHints, brochureUrl: brochureUrl, comparePdf: comparePdf, favCalendar: favCalendar, favEvents: favEvents, examQuota: examQuota, loadDetails: loadDetails, hasDetails: hasDetails,
+      opButtons: opButtons, valueEditor: valueEditor, editorClick: editorClick, editorInput: editorInput, pruneEmpty: pruneEmpty, highlight: highlight, aliasHints: aliasHints, schoolHints: schoolHints, brochureUrl: brochureUrl, backupUrl: backupUrl, backupLink: backupLink, comparePdf: comparePdf, favCalendar: favCalendar, favEvents: favEvents, examQuota: examQuota, loadDetails: loadDetails, hasDetails: hasDetails,
       isFav: isFav, toggleFav: toggleFav, favMax: favMax, favCount: favCount, favTotal: favTotal, favElsewhere: favElsewhere, clearMissingFav: clearMissingFav, onFiles: onFiles, shareFav: shareFav, copy: copy,
       schoolShort: schoolShort, builtinSchoolAlias: builtinSchoolAlias,
       saveSet: saveSet, removeSaved: removeSaved, savedSets: savedSets, syncHash: syncHash, hash: hash, shownFields: shownFields, defaultShownFields: defaultShownFields, setShownFields: setShownFields,
@@ -1813,6 +1824,7 @@
           '<div class="m-head-right">' +
             (dr ? '<span class="m-date">' + esc(dr) + '</span>' : '') +
             (url ? '<a class="m-dl" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" aria-label="下載 ' + esc(g.school) + ' 簡章（另開新視窗）">簡章下載</a>' : '') +
+            E.backupLink(g, 'm-dl m-bak') +
             (pageUrl ? '<a class="m-dl m-page" href="' + esc(pageUrl) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(g.school) + ' 招生頁面（另開新視窗）">學校招生頁面</a>' : '') +
           '</div>' +
         '</header>' +
@@ -2027,6 +2039,7 @@
             '<div class="sheet-foot">' +
               '<div class="dock-foot-links">' +
                 (url ? '<a class="link-plain" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">簡章下載</a>' : '') +
+                E.backupLink(d, 'link-plain') +
                 '<button type="button" class="link-copy" data-copy="' + esc(d.key) + '">複製摘要</button>' +
                 '<a class="link-consult-subtle" href="' + esc(E.CONSULT_URL) + '" target="_blank" rel="noopener noreferrer">預約諮詢 ›</a>' +
               '</div>' +
