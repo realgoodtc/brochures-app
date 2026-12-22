@@ -1279,7 +1279,7 @@
     var ROWS_PER_GRADE = 3;
     var DEPTS_PER_PAGE = 30;
     var SCHOOLS_PER_PAGE = 10;
-    var RIBBON = ['報名中', '3 天內截止', '尚未開始', '已截止'];
+    var RIBBON = ['報名中', '尚未開始', '已截止']; // 使用者 2026-12-23:拿掉「3 天內截止」
     var CH_LABEL = { '暑轉': '大學暑假轉學考', '寒轉': '大學寒假轉學考' };
 
     function el(id) { return document.getElementById(id); }
@@ -1334,7 +1334,11 @@
     app.innerHTML =
       '<div class="j">' +
         '<header class="j-control">' +
-          '<nav class="j-channels" id="tb-channels" role="tablist" aria-label="招生管道"></nav>' +
+          // 使用者 2026-12-23:立即洽詢放管道列右邊;已選條件在搜尋框正下方;分享、排序、版面切換併進報名狀態列
+          '<div class="j-top">' +
+            '<nav class="j-channels" id="tb-channels" role="tablist" aria-label="招生管道"></nav>' +
+              '<a class="b-consult" href="' + esc(E.CONSULT_URL) + '" target="_blank" rel="noopener noreferrer">立即洽詢書審口試</a>' +
+          '</div>' +
           '<div class="j-toolbar">' +
             '<div class="b-search">' +
               '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.5" y2="16.5"></line></svg>' +
@@ -1342,9 +1346,14 @@
               '<input type="search" id="tb-q" placeholder="搜尋校名、系名或考科，多個條件用空白分開（例如：清大 資工）" autocomplete="off">' +
             '</div>' +
             '<p class="b-qhint" id="tb-qhint" hidden></p>' +
+            '<div class="b-applied" id="tb-applied" hidden></div>' +
             '<div class="j-status" id="tb-ribbon" role="group" aria-label="依報名狀態篩選"></div>' +
             '<button type="button" class="f-favlink" id="tb-favOnly" aria-pressed="false">★ 收藏 <span id="tb-favN">0</span></button>' +
-            '<a class="b-consult" href="' + esc(E.CONSULT_URL) + '" target="_blank" rel="noopener noreferrer">立即洽詢書審口試</a>' +
+            '<div class="j-tools">' +
+              '<div class="h-share"><button type="button" class="h-sharebtn" id="tb-shareBtn" aria-expanded="false" aria-controls="tb-favShare">分享<span class="h-share-x">／行事曆</span> ▾</button><div class="h-favshare" id="tb-favShare"></div></div>' +
+              '<div class="j-tools-r"><div class="j-sort" id="tb-bar"></div>' +
+              '<div class="h-seg" id="tb-viewSeg" role="group" aria-label="顯示方式"></div></div>' +
+            '</div>' +
           '</div>' +
           '<div class="j-filters" id="tb-side" aria-label="篩選條件">' +
             '<div class="j-filters-head"><b>篩選</b><div class="b-logic" role="group" aria-label="條件之間的關係" id="tb-logic" hidden></div><button type="button" class="b-ghost b-sideclear" id="tb-sideClear">清除全部</button></div>' +
@@ -1352,16 +1361,6 @@
             '<div class="b-side-foot"><button type="button" id="tb-closeSide"></button></div>' +
           '</div>' +
         '</header>' +
-        '<div class="j-subbar" id="tb-subbar">' +
-          '<div class="h-seg" id="tb-viewSeg" role="group" aria-label="顯示方式"></div>' +
-          '<div class="b-applied" id="tb-applied" hidden></div>' +
-          '<div class="h-right">' +
-            '<span class="b-updated" id="tb-updated"></span>' +
-            '<button type="button" class="h-sharebtn" id="tb-shareBtn" aria-expanded="false" aria-controls="tb-favShare">分享 ▾</button>' +
-            '<div class="h-favshare" id="tb-favShare"></div>' +
-            '<div class="j-sort" id="tb-bar"></div>' +
-          '</div>' +
-        '</div>' +
         '<main id="tb-list" aria-label="招生系組"></main>' +
         '<nav class="b-pager" id="tb-pager" aria-label="分頁"></nav>' +
         '<p class="b-note">提醒：' + esc(E.NOTE) + '</p>' +
@@ -1541,7 +1540,7 @@
       list.forEach(function (r) { chips.push({ t: E.ruleText(r), k: 'rule', id: r.id, not: r.op === 'not' || r.op === 'hasNot' }); });
       if (st.favOnly) chips.push({ t: '只看收藏', k: 'fav' });
       box.hidden = !chips.length;
-      box.innerHTML = chips.map(function (c, i) {
+      box.innerHTML = '<b class="b-applied-t">已選條件</b>' + chips.map(function (c, i) {
         return (i && st.logic === 'any' && c.k === 'rule' && chips[i - 1].k === 'rule' ? '<span class="b-join">或</span>' : '') +
           '<span class="b-tag' + (c.not ? ' is-not' : '') + '">' + esc(c.t) + '<button type="button" data-rm="' + i + '" aria-label="移除條件 ' + esc(c.t) + '">×</button></span>';
       }).join('') + '<button type="button" class="b-ghost" id="tb-clear">全部清除</button>';
@@ -1612,20 +1611,10 @@
         toast('已下載 ' + res.n + ' 個日期，打開檔案即可加入行事曆');
       }, function () { toast('資料下載失敗，請稍後再試'); });
     }
-    // 資料更新時間(使用者 2026-12-10):manifest.generated_at
-    function renderUpdated() {
-      var u = el('tb-updated'), t = new Date(E.generatedAt() || '');
-      if (!u) return;
-      u.hidden = true; return; // 使用者 2026-12-11:不顯示更新日期
-      if (isNaN(t)) { u.textContent = ''; return; }
-      var p = function (n) { return ('0' + n).slice(-2); };
-      u.textContent = '資料更新：' + t.getFullYear() + '/' + p(t.getMonth() + 1) + '/' + p(t.getDate());
-      u.title = '網站資料發布時間 ' + t.getFullYear() + '/' + p(t.getMonth() + 1) + '/' + p(t.getDate()) + ' ' + p(t.getHours()) + ':' + p(t.getMinutes());
-    }
     function renderSaves() {
       if (el('tb-favShare').innerHTML) return;
       el('tb-favShare').innerHTML =
-        '<span>收藏</span>' +
+        '<span>收藏的系組</span>' +
         '<button type="button" class="b-link" data-share="ics">加入行事曆</button>' +
         '<button type="button" class="b-link" data-share="copy">複製連結</button>' +
         '<button type="button" class="b-link" data-share="line">LINE</button>' +
@@ -2346,7 +2335,7 @@
       if (d.page) {
         ui.page = +d.page;
         refresh(true);
-        var sb = el('tb-subbar');
+        var sb = el('tb-list');
         if (sb) sb.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
       }
@@ -2512,7 +2501,6 @@
     E.init(window.TB_SITE_BASE).then(function () {
       el('tb-q').value = st.q;
       full();
-      renderUpdated();
       E.prefetchAll();
     }).catch(function (err) {
       console.error(err);
